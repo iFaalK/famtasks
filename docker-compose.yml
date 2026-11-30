@@ -1,0 +1,328 @@
+# FamTasks — base stack (CI, prod-like runs).
+# Dev additions (hot reload, published ports for DB/RabbitMQ/Prometheus/Grafana) are in
+# docker-compose.override.yml, which `docker compose` applies automatically.
+#   CI / prod-like:  docker compose -f docker-compose.yml up -d
+#
+# All images build from the repository root (services copy libs/common).
+
+name: famtasks
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-python-service: &python-service
+  restart: unless-stopped
+  networks: [famtasks]
+  logging: *default-logging
+  depends_on:
+    postgres:
+      condition: service_healthy
+    rabbitmq-init:
+      condition: service_completed_successfully
+  # healthcheck is defined in each service's Dockerfile (GET /health)
+
+x-service-env: &service-env
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: ${POSTGRES_DB:-famtasks}
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-famtasks}:${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is not set}@rabbitmq:5672/
+  RABBITMQ_EXCHANGE: famtasks.events
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is not set}
+  JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+  JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-900}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost}
+
+services:
+  # ======================= Data & messaging =======================
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-famtasks}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set}
+      # Consumed by infra/postgres/init/01-init-schemas.sh (first start only)
+      USER_SERVICE_DB_USER: ${USER_SERVICE_DB_USER:-user_svc}
+      USER_SERVICE_DB_PASSWORD: ${USER_SERVICE_DB_PASSWORD:?USER_SERVICE_DB_PASSWORD is not set}
+      TASK_SERVICE_DB_USER: ${TASK_SERVICE_DB_USER:-task_svc}
+      TASK_SERVICE_DB_PASSWORD: ${TASK_SERVICE_DB_PASSWORD:?TASK_SERVICE_DB_PASSWORD is not set}
+      COLLAB_SERVICE_DB_USER: ${COLLAB_SERVICE_DB_USER:-collab_svc}
+      COLLAB_SERVICE_DB_PASSWORD: ${COLLAB_SERVICE_DB_PASSWORD:?COLLAB_SERVICE_DB_PASSWORD is not set}
+      CALENDAR_SERVICE_DB_USER: ${CALENDAR_SERVICE_DB_USER:-calendar_svc}
+      CALENDAR_SERVICE_DB_PASSWORD: ${CALENDAR_SERVICE_DB_PASSWORD:?CALENDAR_SERVICE_DB_PASSWORD is not set}
+      ANALYTICS_SERVICE_DB_USER: ${ANALYTICS_SERVICE_DB_USER:-analytics_svc}
+      ANALYTICS_SERVICE_DB_PASSWORD: ${ANALYTICS_SERVICE_DB_PASSWORD:?ANALYTICS_SERVICE_DB_PASSWORD is not set}
+      POSTGRES_MONITOR_USER: ${POSTGRES_MONITOR_USER:-famtasks_monitor}
+      POSTGRES_MONITOR_PASSWORD: ${POSTGRES_MONITOR_PASSWORD:?POSTGRES_MONITOR_PASSWORD is not set}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP on purpose: while init scripts run, the temporary server listens on the unix socket only,
+      # so this stays unhealthy until roles and schemas exist.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks: [famtasks]
+    logging: *default-logging
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    hostname: rabbitmq # node name and data dir depend on it
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-famtasks}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is not set}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-famtasks.conf:ro
+      - ./infra/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      # Checks every listener: AMQP 5672, management 15672, prometheus 15692.
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    networks: [famtasks]
+    logging: *default-logging
+
+  # One-shot: imports exchange, queues, DLQ and bindings from definitions.json (idempotent).
+  rabbitmq-init:
+    image: curlimages/curl:8.11.1
+    restart: "no"
+    environment:
+      RABBITMQ_USER: ${RABBITMQ_USER:-famtasks}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is not set}
+    volumes:
+      - ./infra/rabbitmq/definitions.json:/definitions.json:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        curl --fail-with-body -sS
+        --retry 10 --retry-connrefused --retry-delay 3
+        -u "$$RABBITMQ_USER:$$RABBITMQ_PASSWORD"
+        -H "Content-Type: application/json"
+        -X POST --data-binary @/definitions.json
+        http://rabbitmq:15672/api/definitions
+        && echo "rabbitmq-init: definitions imported"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks: [famtasks]
+    logging: *default-logging
+
+  # ======================= Application services =======================
+  user-service:
+    <<: *python-service
+    image: famtasks/user-service:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: user-service
+      DB_SCHEMA: users
+      DB_USER: ${USER_SERVICE_DB_USER:-user_svc}
+      DB_PASSWORD: ${USER_SERVICE_DB_PASSWORD:?USER_SERVICE_DB_PASSWORD is not set}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-2592000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost/api/users/auth/google/callback}
+
+  task-service:
+    <<: *python-service
+    image: famtasks/task-service:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: services/task-service/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: task-service
+      DB_SCHEMA: tasks
+      DB_USER: ${TASK_SERVICE_DB_USER:-task_svc}
+      DB_PASSWORD: ${TASK_SERVICE_DB_PASSWORD:?TASK_SERVICE_DB_PASSWORD is not set}
+      RABBITMQ_QUEUE: task-service.events
+
+  collab-service:
+    <<: *python-service
+    image: famtasks/collab-service:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: services/collab-service/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: collab-service
+      DB_SCHEMA: collab
+      DB_USER: ${COLLAB_SERVICE_DB_USER:-collab_svc}
+      DB_PASSWORD: ${COLLAB_SERVICE_DB_PASSWORD:?COLLAB_SERVICE_DB_PASSWORD is not set}
+      RABBITMQ_QUEUE: collab-service.events
+
+  calendar-service:
+    <<: *python-service
+    image: famtasks/calendar-service:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: services/calendar-service/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: calendar-service
+      DB_SCHEMA: calendar
+      DB_USER: ${CALENDAR_SERVICE_DB_USER:-calendar_svc}
+      DB_PASSWORD: ${CALENDAR_SERVICE_DB_PASSWORD:?CALENDAR_SERVICE_DB_PASSWORD is not set}
+      RABBITMQ_QUEUE: calendar-service.events
+
+  analytics-service:
+    <<: *python-service
+    image: famtasks/analytics-service:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    environment:
+      <<: *service-env
+      SERVICE_NAME: analytics-service
+      DB_SCHEMA: analytics
+      DB_USER: ${ANALYTICS_SERVICE_DB_USER:-analytics_svc}
+      DB_PASSWORD: ${ANALYTICS_SERVICE_DB_PASSWORD:?ANALYTICS_SERVICE_DB_PASSWORD is not set}
+      RABBITMQ_QUEUE: analytics-service.events
+
+  frontend:
+    image: famtasks/frontend:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_USE_MOCKS: ${VITE_USE_MOCKS:-true}
+    restart: unless-stopped
+    networks: [famtasks]
+    logging: *default-logging
+
+  # ======================= Gateway =======================
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      # - "443:443"                       # prod HTTPS, see infra/nginx/conf.d/famtasks.conf
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./infra/nginx/snippets:/etc/nginx/snippets:ro
+      # - /etc/letsencrypt:/etc/letsencrypt:ro
+      # - certbot-webroot:/var/www/certbot:ro
+    depends_on:
+      user-service:
+        condition: service_healthy
+      task-service:
+        condition: service_healthy
+      collab-service:
+        condition: service_healthy
+      calendar-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks: [famtasks]
+    logging: *default-logging
+
+  # ======================= Observability =======================
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-famtasks}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_MONITOR_USER:-famtasks_monitor}
+      DATA_SOURCE_PASS: ${POSTGRES_MONITOR_PASSWORD:?POSTGRES_MONITOR_PASSWORD is not set}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9187/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [famtasks]
+    logging: *default-logging
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.4.0
+    restart: unless-stopped
+    command: ["--nginx.scrape-uri=http://nginx/nginx_status"]
+    depends_on:
+      nginx:
+        condition: service_healthy
+    # The image has no shell or wget, so no container healthcheck: up{job="nginx"} in Prometheus covers it.
+    networks: [famtasks]
+    logging: *default-logging
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/-/healthy >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [famtasks]
+    logging: *default-logging
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is not set}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/services-overview.json
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    networks: [famtasks]
+    logging: *default-logging
+
+networks:
+  famtasks:
+    name: famtasks
+    driver: bridge
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  prometheus-data:
+  grafana-data:

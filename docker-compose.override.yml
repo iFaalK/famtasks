@@ -1,0 +1,81 @@
+# Dev overrides, applied automatically by `docker compose up`.
+#   - Python services: source bind-mounted, uvicorn --reload, published on 127.0.0.1:800x
+#   - Infra UIs and ports published on 127.0.0.1 only
+# CI and prod-like runs use `-f docker-compose.yml` and skip this file.
+# Frontend hot reload: run `npm run dev` in frontend/ (Vite proxies /api and /ws to the gateway).
+
+x-dev-env: &dev-env
+  ENVIRONMENT: development
+  LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+  # Bind mounts from Windows/macOS hosts don't deliver inotify events: poll instead.
+  WATCHFILES_FORCE_POLLING: "true"
+
+x-dev-command: &dev-command
+  - sh
+  - -c
+  - >-
+    set -e;
+    if [ "$${RUN_MIGRATIONS:-true}" = "true" ]; then alembic upgrade head; fi;
+    exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    --reload --reload-dir app --reload-dir /src/libs/common/src
+    --proxy-headers --forwarded-allow-ips='*' --no-access-log
+
+services:
+  user-service:
+    command: *dev-command
+    environment: *dev-env
+    ports: ["127.0.0.1:8001:8000"]
+    volumes:
+      - ./services/user-service/app:/src/services/user-service/app
+      - ./services/user-service/migrations:/src/services/user-service/migrations
+      - ./libs/common/src:/src/libs/common/src
+
+  task-service:
+    command: *dev-command
+    environment: *dev-env
+    ports: ["127.0.0.1:8002:8000"]
+    volumes:
+      - ./services/task-service/app:/src/services/task-service/app
+      - ./services/task-service/migrations:/src/services/task-service/migrations
+      - ./libs/common/src:/src/libs/common/src
+
+  collab-service:
+    command: *dev-command
+    environment: *dev-env
+    ports: ["127.0.0.1:8003:8000"]
+    volumes:
+      - ./services/collab-service/app:/src/services/collab-service/app
+      - ./services/collab-service/migrations:/src/services/collab-service/migrations
+      - ./libs/common/src:/src/libs/common/src
+
+  calendar-service:
+    command: *dev-command
+    environment: *dev-env
+    ports: ["127.0.0.1:8004:8000"]
+    volumes:
+      - ./services/calendar-service/app:/src/services/calendar-service/app
+      - ./services/calendar-service/migrations:/src/services/calendar-service/migrations
+      - ./libs/common/src:/src/libs/common/src
+
+  analytics-service:
+    command: *dev-command
+    environment: *dev-env
+    ports: ["127.0.0.1:8005:8000"]
+    volumes:
+      - ./services/analytics-service/app:/src/services/analytics-service/app
+      - ./services/analytics-service/migrations:/src/services/analytics-service/migrations
+      - ./libs/common/src:/src/libs/common/src
+
+  postgres:
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"]
+
+  rabbitmq:
+    ports:
+      - "127.0.0.1:${RABBITMQ_HOST_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_HOST_PORT:-15672}:15672"
+
+  prometheus:
+    ports: ["127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"]
+
+  grafana:
+    ports: ["127.0.0.1:${GRAFANA_HOST_PORT:-3000}:3000"]

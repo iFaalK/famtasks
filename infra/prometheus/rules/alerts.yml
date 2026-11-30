@@ -1,0 +1,62 @@
+groups:
+  - name: famtasks-availability
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for more than 1 minute."
+
+  - name: famtasks-http
+    rules:
+      # Note: Sprint 1 stub endpoints answer 501, which counts as 5xx.
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum by (service) (rate(http_requests_total{job="famtasks-services", status="5xx"}[5m]))
+            /
+            sum by (service) (rate(http_requests_total{job="famtasks-services"}[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }}: 5xx responses above 5%"
+          description: "5xx ratio over the last 5 minutes is {{ $value | humanizePercentage }}."
+
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (service, le) (rate(http_request_duration_seconds_bucket{job="famtasks-services"}[5m]))
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }}: p95 latency above 500ms"
+          description: "p95 latency over the last 5 minutes is {{ $value | humanizeDuration }}."
+
+  - name: famtasks-messaging
+    rules:
+      - alert: RabbitMQQueueBacklog
+        expr: |
+          sum by (queue) (rabbitmq_queue_messages_ready{queue!~".*\.dlq"}) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RabbitMQ queue {{ $labels.queue }} is backing up"
+          description: "{{ $value }} messages are waiting; the consumer is slow or down."
+
+      - alert: RabbitMQDeadLetters
+        expr: |
+          sum by (queue) (rabbitmq_queue_messages{queue=~".*\.dlq"}) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dead letters in {{ $labels.queue }}"
+          description: "{{ $value }} events failed processing after all retries."

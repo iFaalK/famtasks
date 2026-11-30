@@ -1,0 +1,45 @@
+{
+  "exchanges": [
+    { "name": "famtasks.events",     "vhost": "/", "type": "topic",  "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "famtasks.events.dlx", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    { "name": "task-service.events", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "classic", "x-dead-letter-exchange": "famtasks.events.dlx", "x-dead-letter-routing-key": "task-service.events.dlq" } },
+    { "name": "task-service.events.dlq", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "classic" } },
+
+    { "name": "collab-service.events", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "classic", "x-dead-letter-exchange": "famtasks.events.dlx", "x-dead-letter-routing-key": "collab-service.events.dlq" } },
+    { "name": "collab-service.events.dlq", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "classic" } },
+
+    { "name": "calendar-service.events", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "classic", "x-dead-letter-exchange": "famtasks.events.dlx", "x-dead-letter-routing-key": "calendar-service.events.dlq" } },
+    { "name": "calendar-service.events.dlq", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "classic" } },
+
+    { "name": "analytics-service.events", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "classic", "x-dead-letter-exchange": "famtasks.events.dlx", "x-dead-letter-routing-key": "analytics-service.events.dlq" } },
+    { "name": "analytics-service.events.dlq", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "classic" } }
+  ],
+  "bindings": [
+    { "source": "famtasks.events", "vhost": "/", "destination": "task-service.events",      "destination_type": "queue", "routing_key": "family.member_removed", "arguments": {} },
+
+    { "source": "famtasks.events", "vhost": "/", "destination": "collab-service.events",    "destination_type": "queue", "routing_key": "task.*",   "arguments": {} },
+    { "source": "famtasks.events", "vhost": "/", "destination": "collab-service.events",    "destination_type": "queue", "routing_key": "family.*", "arguments": {} },
+
+    { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.created", "arguments": {} },
+    { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.updated", "arguments": {} },
+    { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.deleted", "arguments": {} },
+
+    { "source": "famtasks.events", "vhost": "/", "destination": "analytics-service.events", "destination_type": "queue", "routing_key": "task.*",   "arguments": {} },
+    { "source": "famtasks.events", "vhost": "/", "destination": "analytics-service.events", "destination_type": "queue", "routing_key": "family.*", "arguments": {} },
+
+    { "source": "famtasks.events.dlx", "vhost": "/", "destination": "task-service.events.dlq",      "destination_type": "queue", "routing_key": "task-service.events.dlq",      "arguments": {} },
+    { "source": "famtasks.events.dlx", "vhost": "/", "destination": "collab-service.events.dlq",    "destination_type": "queue", "routing_key": "collab-service.events.dlq",    "arguments": {} },
+    { "source": "famtasks.events.dlx", "vhost": "/", "destination": "calendar-service.events.dlq",  "destination_type": "queue", "routing_key": "calendar-service.events.dlq",  "arguments": {} },
+    { "source": "famtasks.events.dlx", "vhost": "/", "destination": "analytics-service.events.dlq", "destination_type": "queue", "routing_key": "analytics-service.events.dlq", "arguments": {} }
+  ]
+}

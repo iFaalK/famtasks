@@ -1,0 +1,27 @@
+# Build context for all images is the repository root; keep it small.
+**/.git
+.github
+docs
+infra
+scripts
+
+**/.env
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.coverage
+**/htmlcov
+
+services/*/tests
+libs/common/tests
+
+**/node_modules
+frontend/dist
+frontend/coverage
+
+**/.DS_Store
+**/.idea
+**/.vscode
