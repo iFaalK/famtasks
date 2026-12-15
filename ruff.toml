@@ -1,0 +1,29 @@
+# Shared ruff config for libs/common and every service (ruff picks up the closest config,
+# so services don't need their own [tool.ruff] section).
+target-version = "py312"
+line-length = 100
+extend-exclude = ["frontend", "**/migrations/versions"]
+
+[lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "SIM",      # simplify
+    "ASYNC",    # async pitfalls
+    "RUF",      # ruff-specific
+]
+ignore = [
+    "B008",     # FastAPI's Depends(...) in argument defaults is the intended pattern
+]
+
+[lint.isort]
+known-first-party = ["famtasks_common", "app"]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["B011"]
+
+[format]
+quote-style = "double"
