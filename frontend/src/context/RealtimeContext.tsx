@@ -45,7 +45,9 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const base =
         import.meta.env.VITE_WS_URL ||
         window.location.origin.replace(/^http/, 'ws');
-      ws = new WebSocket(`${base}/ws?token=${encodeURIComponent(token)}`);
+      // Read the token on every attempt: the access token is refreshed while the socket lives.
+      const currentToken = getAccessToken() ?? token;
+      ws = new WebSocket(`${base}/ws?token=${encodeURIComponent(currentToken)}`);
 
       ws.onopen = () => {
         setConnected(true);
