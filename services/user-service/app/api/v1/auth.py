@@ -2,9 +2,9 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Response, status
+from fastapi import APIRouter, Cookie, Response, status
 
-from app.config import Settings, get_settings
+from app.config import Settings, SettingsDep
 from app.db import SessionDep
 from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest, TokenResponse, UserOut
 from app.services import auth as auth_service
@@ -15,7 +15,6 @@ REFRESH_COOKIE = "refresh_token"
 
 router = APIRouter(prefix=PREFIX, tags=["auth"])
 
-SettingsDep = Annotated[Settings, Depends(get_settings)]
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
 
 

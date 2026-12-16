@@ -90,6 +90,7 @@ def upgrade() -> None:
         sa.Column("token_hash", sa.String(64), nullable=False),
         sa.Column("created_by", sa.Uuid(), nullable=False),
         sa.Column("expires_at", TZ, nullable=False),
+        sa.Column("used_at", TZ, nullable=True),
         sa.Column("created_at", TZ, server_default=sa.func.now(), nullable=False),
         sa.ForeignKeyConstraint(
             ["created_by"], ["users.id"], name=op.f("fk_invitations_created_by_users")

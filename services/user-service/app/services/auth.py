@@ -1,5 +1,6 @@
 """Accounts and tokens. Routes stay thin: they call these functions and set the cookie."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
@@ -37,6 +38,14 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> User
     encoded = user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH
     if not await verify_password(password, encoded) or user is None or not user.password_hash:
         raise UnauthorizedError("Invalid email or password")
+    return user
+
+
+async def get_user(session: AsyncSession, user_id: uuid.UUID) -> User:
+    """The user behind a still-valid access token; gone only if the account was deleted."""
+    user = await session.get(User, user_id)
+    if user is None:
+        raise UnauthorizedError("User no longer exists")
     return user
 
 

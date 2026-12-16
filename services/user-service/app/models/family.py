@@ -50,7 +50,7 @@ class FamilyMember(Base):
 
 
 class Invitation(Base):
-    """Reusable until it expires; only the SHA-256 of the token is stored."""
+    """One-time and short-lived; only the SHA-256 of the token is stored."""
 
     __tablename__ = "invitations"
 
@@ -61,4 +61,5 @@ class Invitation(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -14,6 +14,12 @@ from app.main import app
 from app.models import Base
 
 
+@pytest.fixture(autouse=True)
+def cheap_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real scrypt cost takes ~0.7 s per hash; tests only need the logic."""
+    monkeypatch.setattr("app.security._N", 2**4)
+
+
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     # No `with`: lifespan (RabbitMQ connection) does not run, tests need no infrastructure.
