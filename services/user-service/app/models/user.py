@@ -1,10 +1,14 @@
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+
+if TYPE_CHECKING:
+    from app.models.family import FamilyMember
 
 
 class User(Base):
@@ -22,9 +26,7 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    membership: Mapped["FamilyMember | None"] = relationship(  # noqa: F821
-        back_populates="user", lazy="selectin"
-    )
+    membership: Mapped["FamilyMember | None"] = relationship(back_populates="user", lazy="selectin")
 
 
 class RefreshToken(Base):
