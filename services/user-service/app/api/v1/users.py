@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from famtasks_common import NotImplementedYetError, get_current_user
+from app.api.deps import CurrentUserDep
+from app.db import SessionDep
+from app.schemas.auth import UserOut
+from app.services import auth as auth_service
 
-router = APIRouter(prefix="/api/users", tags=["users"], dependencies=[Depends(get_current_user)])
+router = APIRouter(prefix="/api/users", tags=["users"])
 
 
 @router.get("/me")
-async def get_me() -> None:
-    raise NotImplementedYetError()
+async def get_me(current: CurrentUserDep, session: SessionDep) -> UserOut:
+    return UserOut.from_user(await auth_service.get_user(session, current.id))

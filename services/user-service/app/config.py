@@ -1,5 +1,7 @@
 from functools import lru_cache
+from typing import Annotated
 
+from fastapi import Depends
 from pydantic import SecretStr
 
 from famtasks_common import BaseServiceSettings
@@ -19,3 +21,6 @@ class Settings(BaseServiceSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()  # type: ignore[call-arg]  # values come from env
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]

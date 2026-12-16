@@ -14,3 +14,6 @@ NAMING_CONVENTION = {
 class Base(DeclarativeBase):
     # No schema here: each service role has search_path pinned to its own schema.
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    # Fetch server defaults (created_at, joined_at) with RETURNING on insert, so new objects
+    # are complete without an extra SELECT (lazy loads are not allowed under asyncio).
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012
