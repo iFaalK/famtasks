@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Self
 
 from pydantic import BeforeValidator, Field, StringConstraints, model_validator
@@ -71,6 +71,23 @@ class AssignRequest(CamelModel):
     assignee_id: uuid.UUID | None
 
 
+class TaskQuery(CamelModel):
+    """``GET /api/tasks`` query string. Due dates are whole days (UTC), both ends included."""
+
+    q: Annotated[str, Field(max_length=200)] = ""
+    status: TaskStatus | None = None
+    priority: TaskPriority | None = None
+    assignee: uuid.UUID | None = None
+    label: uuid.UUID | None = None
+    due_from: date | None = None
+    due_to: date | None = None
+    sort: Annotated[str, Field(pattern=r"^(due_at|created_at|priority):(asc|desc)$")] = (
+        "created_at:desc"
+    )
+    page: Annotated[int, Field(ge=1)] = 1
+    limit: Annotated[int, Field(ge=1, le=100)] = 20
+
+
 class TaskOut(CamelModel):
     id: uuid.UUID
     family_id: uuid.UUID
@@ -87,3 +104,11 @@ class TaskOut(CamelModel):
     created_at: datetime
     updated_at: datetime
     labels: list[LabelOut]
+
+
+class TaskPage(CamelModel):
+    items: list[TaskOut]
+    total: int
+    page: int
+    limit: int
+    total_pages: int

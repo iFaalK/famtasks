@@ -30,8 +30,3 @@ def test_endpoints_require_token(client: TestClient, method: str, path: str) -> 
 def test_endpoints_require_family(client: TestClient, method: str, path: str) -> None:
     response = client.request(method, path, headers=auth(uuid.uuid4(), None))
     assert response.status_code == 403
-
-
-def test_list_is_a_stub(client: TestClient) -> None:
-    response = client.get("/api/tasks", headers=auth(uuid.uuid4(), uuid.uuid4()))
-    assert response.status_code == 501

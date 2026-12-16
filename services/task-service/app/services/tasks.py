@@ -9,17 +9,18 @@ change bumps the version (``version_id_col``), and a concurrent write that slips
 read and the UPDATE also ends as 409.
 """
 
+import re
 import uuid
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.api.deps import Member
 from app.models import Label, Task, TaskStatus, TaskVisibility
-from app.schemas.tasks import TaskCreate, TaskUpdate
+from app.schemas.tasks import TaskCreate, TaskQuery, TaskUpdate
 from famtasks_common.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 
 
@@ -40,6 +41,57 @@ async def get_task(session: AsyncSession, member: Member, task_id: uuid.UUID) ->
     if task is None:
         raise NotFoundError("Task not found")
     return task
+
+
+_PRIORITY_RANK = case({"low": 1, "medium": 2, "high": 3}, value=Task.priority)
+_SORT_COLUMNS = {"due_at": Task.due_at, "created_at": Task.created_at, "priority": _PRIORITY_RANK}
+
+
+def _prefix_tsquery(text: str) -> str | None:
+    """``"buy mil"`` -> ``"buy:* & mil:*"``: every word, matched as a prefix (search as you
+    type). Only word characters get through, so the query cannot break tsquery syntax."""
+    words = re.findall(r"\w+", text)
+    return " & ".join(f"{word}:*" for word in words) or None
+
+
+def _day_start(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=UTC)
+
+
+async def search_tasks(
+    session: AsyncSession, member: Member, query: TaskQuery
+) -> tuple[list[Task], int]:
+    """Tasks visible to the member that match every given filter, one page of them."""
+    conditions = [visible_to(member)]
+    if tsquery := _prefix_tsquery(query.q):
+        conditions.append(Task.search_vector.op("@@")(func.to_tsquery("simple", tsquery)))
+    if query.status:
+        conditions.append(Task.status == query.status)
+    if query.priority:
+        conditions.append(Task.priority == query.priority)
+    if query.assignee:
+        conditions.append(Task.assignee_id == query.assignee)
+    if query.label:
+        conditions.append(Task.labels.any(Label.id == query.label))
+    if query.due_from:
+        conditions.append(Task.due_at >= _day_start(query.due_from))
+    if query.due_to:
+        conditions.append(Task.due_at < _day_start(query.due_to + timedelta(days=1)))
+
+    total = await session.scalar(select(func.count()).select_from(Task).where(*conditions))
+
+    field, direction = query.sort.split(":")
+    column = _SORT_COLUMNS[field]
+    order = column.asc() if direction == "asc" else column.desc()
+    tasks = await session.scalars(
+        select(Task)
+        .where(*conditions)
+        # Tasks without a due date go last either way; id keeps pages stable.
+        .order_by(order.nulls_last(), Task.id)
+        .offset((query.page - 1) * query.limit)
+        .limit(query.limit)
+    )
+    return list(tasks), total or 0
 
 
 async def _task_to_change(session: AsyncSession, member: Member, task_id: uuid.UUID) -> Task:

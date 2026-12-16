@@ -1,9 +1,11 @@
 """Tasks and family labels. Label routes are declared first so ``/labels`` is not taken
 for a task id."""
 
+import math
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.api.deps import MemberDep
 from app.db import SessionDep
@@ -15,11 +17,12 @@ from app.schemas.tasks import (
     StatusChange,
     TaskCreate,
     TaskOut,
+    TaskPage,
+    TaskQuery,
     TaskUpdate,
 )
 from app.services import labels as label_service
 from app.services import tasks as task_service
-from famtasks_common import NotImplementedYetError
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -43,9 +46,18 @@ async def delete_label(label_id: uuid.UUID, member: MemberDep, session: SessionD
 
 # ---------- tasks ----------
 @router.get("")
-async def list_tasks(member: MemberDep) -> None:
-    """Search: ?q=&status=&priority=&assignee=&label=&dueFrom=&dueTo=&sort=&page=."""
-    raise NotImplementedYetError()
+async def list_tasks(
+    query: Annotated[TaskQuery, Query()], member: MemberDep, session: SessionDep
+) -> TaskPage:
+    """Search: ?q=&status=&priority=&assignee=&label=&dueFrom=&dueTo=&sort=&page=&limit=."""
+    tasks, total = await task_service.search_tasks(session, member, query)
+    return TaskPage(
+        items=[TaskOut.model_validate(task) for task in tasks],
+        total=total,
+        page=query.page,
+        limit=query.limit,
+        total_pages=math.ceil(total / query.limit),
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
