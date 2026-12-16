@@ -3,8 +3,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import get_settings
-from famtasks_common.auth import create_access_token
+from tests.conftest import auth
 
 TASK = f"/api/tasks/{uuid.uuid4()}"
 PROTECTED = [
@@ -23,8 +22,16 @@ PROTECTED = [
 
 
 @pytest.mark.parametrize(("method", "path"), PROTECTED)
-def test_endpoints_require_token_and_are_stubs(client: TestClient, method: str, path: str) -> None:
+def test_endpoints_require_token(client: TestClient, method: str, path: str) -> None:
     assert client.request(method, path).status_code == 401
-    token = create_access_token(uuid.uuid4(), get_settings())
-    response = client.request(method, path, headers={"Authorization": f"Bearer {token}"})
+
+
+@pytest.mark.parametrize(("method", "path"), PROTECTED)
+def test_endpoints_require_family(client: TestClient, method: str, path: str) -> None:
+    response = client.request(method, path, headers=auth(uuid.uuid4(), None))
+    assert response.status_code == 403
+
+
+def test_list_is_a_stub(client: TestClient) -> None:
+    response = client.get("/api/tasks", headers=auth(uuid.uuid4(), uuid.uuid4()))
     assert response.status_code == 501
