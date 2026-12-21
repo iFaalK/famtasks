@@ -10,14 +10,27 @@ from sqlalchemy.pool import StaticPool
 os.environ.setdefault("JWT_SECRET", "test-secret-" + "x" * 32)
 
 from app.db import get_session
+from app.events.publisher import publisher
 from app.main import app
 from app.models import Base
+from famtasks_common.events import EventEnvelope
 
 
 @pytest.fixture(autouse=True)
 def cheap_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Real scrypt cost takes ~0.7 s per hash; tests only need the logic."""
     monkeypatch.setattr("app.security._N", 2**4)
+
+
+@pytest.fixture(autouse=True)
+def events(monkeypatch: pytest.MonkeyPatch) -> list[EventEnvelope]:
+    published: list[EventEnvelope] = []
+
+    async def publish(event: EventEnvelope) -> None:
+        published.append(event)
+
+    monkeypatch.setattr(publisher, "publish", publish)
+    return published
 
 
 @pytest.fixture
