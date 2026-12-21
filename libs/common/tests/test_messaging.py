@@ -1,7 +1,11 @@
+import logging
+import uuid
 from typing import Any
 
+import pytest
+
 from famtasks_common.events import EventEnvelope, EventType
-from famtasks_common.messaging import EventConsumer
+from famtasks_common.messaging import EventConsumer, EventPublisher
 
 
 class FakeMessage:
@@ -66,3 +70,30 @@ async def test_invalid_message_goes_to_dlq_and_unknown_type_is_acked() -> None:
     unhandled = FakeMessage(make_event())
     await consumer.handle_message(unhandled)  # type: ignore[arg-type]
     assert unhandled.outcome == "ack"
+
+
+async def test_publish_event_builds_envelope(monkeypatch: pytest.MonkeyPatch) -> None:
+    publisher = EventPublisher("amqp://unused", "test", producer="task-service")
+    sent: list[EventEnvelope] = []
+
+    async def publish(event: EventEnvelope) -> None:
+        sent.append(event)
+
+    monkeypatch.setattr(publisher, "publish", publish)
+    family_id = uuid.uuid4()
+    await publisher.publish_event(EventType.TASK_DELETED, family_id, {"task_id": "t1"})
+
+    [event] = sent
+    assert (event.type, event.producer, event.family_id) == (
+        "task.deleted",
+        "task-service",
+        family_id,
+    )
+    assert event.payload == {"task_id": "t1"}
+
+
+async def test_publish_event_only_logs_broker_errors(caplog: pytest.LogCaptureFixture) -> None:
+    publisher = EventPublisher("amqp://unused", "test", producer="task-service")
+    with caplog.at_level(logging.ERROR):
+        await publisher.publish_event(EventType.TASK_DELETED, None, {})  # never connected
+    assert "Event not published" in caplog.text

@@ -13,15 +13,21 @@ import re
 import uuid
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.api.deps import Member
+from app.events.publisher import publisher
 from app.models import Label, Task, TaskStatus, TaskVisibility
 from app.schemas.tasks import TaskCreate, TaskQuery, TaskUpdate
 from famtasks_common.errors import AppError, ConflictError, ForbiddenError, NotFoundError
+from famtasks_common.events import EventType
+
+# Compared before and after a change to decide which events to publish.
+_TRACKED_FIELDS = ("title", "description", "priority", "due_at", "visibility", "assignee_id")
 
 
 class UnknownLabelError(AppError):
@@ -123,7 +129,30 @@ def _set_status(task: Task, status: TaskStatus) -> None:
         task.completed_at = datetime.now(UTC) if status == TaskStatus.DONE else None
 
 
-async def _save(session: AsyncSession, task: Task) -> Task:
+def _state(task: Task) -> dict[str, Any]:
+    state = {name: getattr(task, name) for name in _TRACKED_FIELDS}
+    return state | {"label_ids": {label.id for label in task.labels}, "status": task.status}
+
+
+async def _publish(event_type: EventType, member: Member, task: Task, **extra: Any) -> None:
+    payload = {
+        "task_id": task.id,
+        "title": task.title,
+        "status": task.status,
+        "priority": task.priority,
+        "assignee_id": task.assignee_id,
+        "due_at": task.due_at,
+        "visibility": task.visibility,
+        "created_by": task.created_by,
+        "completed_at": task.completed_at,
+        "version": task.version,
+        "actor_id": member.user_id,
+        **extra,
+    }
+    await publisher.publish_event(event_type, task.family_id, payload)
+
+
+async def _save(session: AsyncSession, member: Member, task: Task, before: dict[str, Any]) -> Task:
     # Touching updated_at makes every change an UPDATE of the row, so the version is bumped
     # even when only labels (another table) changed.
     task.updated_at = datetime.now(UTC)
@@ -132,6 +161,14 @@ async def _save(session: AsyncSession, task: Task) -> Task:
     except StaleDataError as exc:
         await session.rollback()
         raise ConflictError("The task was changed by someone else") from exc
+
+    after = _state(task)
+    if changes := [name for name in after if name != "status" and after[name] != before[name]]:
+        await _publish(EventType.TASK_UPDATED, member, task, changes=changes)
+    if after["status"] != before["status"]:
+        await _publish(
+            EventType.TASK_STATUS_CHANGED, member, task, previous_status=before["status"]
+        )
     return task
 
 
@@ -150,6 +187,7 @@ async def create_task(session: AsyncSession, member: Member, data: TaskCreate) -
     )
     session.add(task)
     await session.commit()
+    await _publish(EventType.TASK_CREATED, member, task)
     return task
 
 
@@ -159,6 +197,7 @@ async def update_task(
     task = await _task_to_change(session, member, task_id)
     if data.version != task.version:
         raise ConflictError("The task was changed by someone else")
+    before = _state(task)
     fields = data.model_fields_set
     for name in ("title", "description", "priority", "due_at", "visibility"):
         if name in fields:
@@ -167,23 +206,25 @@ async def update_task(
         _set_status(task, data.status)
     if data.label_ids is not None:
         task.labels = await _family_labels(session, member, data.label_ids)
-    return await _save(session, task)
+    return await _save(session, member, task, before)
 
 
 async def change_status(
     session: AsyncSession, member: Member, task_id: uuid.UUID, status: TaskStatus
 ) -> Task:
     task = await _task_to_change(session, member, task_id)
+    before = _state(task)
     _set_status(task, status)
-    return await _save(session, task)
+    return await _save(session, member, task, before)
 
 
 async def assign_task(
     session: AsyncSession, member: Member, task_id: uuid.UUID, assignee_id: uuid.UUID | None
 ) -> Task:
     task = await _task_to_change(session, member, task_id)
+    before = _state(task)
     task.assignee_id = assignee_id
-    return await _save(session, task)
+    return await _save(session, member, task, before)
 
 
 async def delete_task(session: AsyncSession, member: Member, task_id: uuid.UUID) -> None:
@@ -192,3 +233,4 @@ async def delete_task(session: AsyncSession, member: Member, task_id: uuid.UUID)
         raise ForbiddenError("Only an admin or the creator can delete this task")
     await session.delete(task)
     await session.commit()
+    await _publish(EventType.TASK_DELETED, member, task)

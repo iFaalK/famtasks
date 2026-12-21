@@ -32,6 +32,7 @@
 
     { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.created", "arguments": {} },
     { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.updated", "arguments": {} },
+    { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.status_changed", "arguments": {} },
     { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.deleted", "arguments": {} },
 
     { "source": "famtasks.events", "vhost": "/", "destination": "analytics-service.events", "destination_type": "queue", "routing_key": "task.*",   "arguments": {} },

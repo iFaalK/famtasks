@@ -14,6 +14,7 @@ consumer = EventConsumer(_settings.rabbitmq_url.get_secret_value(), _settings.ra
 SUBSCRIBED_EVENTS = (
     EventType.TASK_CREATED,
     EventType.TASK_UPDATED,
+    EventType.TASK_STATUS_CHANGED,
     EventType.TASK_DELETED,
 )
 

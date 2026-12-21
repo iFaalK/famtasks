@@ -40,7 +40,7 @@ The AMQP message also carries `message_id = event_id`, `type`, `app_id = produce
 | `family.member_role_changed` | user-service | collab, analytics |
 | `task.created` | task-service | collab, calendar, analytics |
 | `task.updated` | task-service | collab, calendar, analytics |
-| `task.status_changed` | task-service | collab, analytics |
+| `task.status_changed` | task-service | collab, calendar, analytics |
 | `task.deleted` | task-service | collab, calendar, analytics |
 | `comment.created` | collab-service | — |
 
@@ -63,6 +63,26 @@ envelope, not repeated in the payload.
 
 Creating a family publishes `family.created` and then `family.member_joined` for the creator
 (role `admin`), so the member list can be built from `family.member_joined` alone.
+
+### task-service
+
+Every `task.*` payload carries the task as it is after the change, plus who made it:
+
+`task_id`, `title`, `status`, `priority`, `assignee_id`, `due_at`, `visibility`, `created_by`,
+`completed_at`, `version`, `actor_id`.
+
+| Type | Published when | Extra fields |
+|---|---|---|
+| `task.created` | a task is created | — |
+| `task.updated` | any field except status changes (labels and assignee included) | `changes`: names of the changed fields |
+| `task.status_changed` | the status changes | `previous_status` |
+| `task.deleted` | a task is deleted | — |
+
+A `PATCH` that changes the status and other fields publishes `task.updated`, then
+`task.status_changed`. A change that leaves everything as it was publishes nothing.
+`version` grows with every change: a consumer can ignore an event older than what it stored.
+Consumers that show tasks to people must respect `visibility`: a `private` task belongs to
+`created_by` and `assignee_id` only.
 
 ## Delivery guarantees
 

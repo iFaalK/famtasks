@@ -14,9 +14,11 @@ os.environ.setdefault("JWT_SECRET", "test-secret-" + "x" * 32)
 
 from app.config import get_settings
 from app.db import get_session
+from app.events.publisher import publisher
 from app.main import app
 from app.models import Base
 from famtasks_common.auth import create_access_token
+from famtasks_common.events import EventEnvelope
 
 # Full-text search needs real Postgres. Locally: `docker compose up -d postgres`
 # (credentials from .env.example); CI starts a postgres service and sets the variable.
@@ -25,6 +27,17 @@ TEST_DATABASE_URL = os.environ.get(
     "postgresql+asyncpg://postgres:postgres-dev-password@127.0.0.1:5432/famtasks",
 )
 TEST_SCHEMA = "task_service_test"
+
+
+@pytest.fixture(autouse=True)
+def events(monkeypatch: pytest.MonkeyPatch) -> list[EventEnvelope]:
+    published: list[EventEnvelope] = []
+
+    async def publish(event: EventEnvelope) -> None:
+        published.append(event)
+
+    monkeypatch.setattr(publisher, "publish", publish)
+    return published
 
 
 @pytest.fixture
