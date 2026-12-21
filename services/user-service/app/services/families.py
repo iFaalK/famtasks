@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.events.publisher import publish_event
+from app.events.publisher import publisher
 from app.models import Family, FamilyMember, Invitation, Role, User
 from app.security import hash_token, new_token
 from famtasks_common.errors import ConflictError, ForbiddenError, NotFoundError
@@ -22,7 +22,7 @@ INVITATION_TTL = timedelta(hours=48)
 
 
 async def _publish_joined(member: FamilyMember) -> None:
-    await publish_event(
+    await publisher.publish_event(
         EventType.FAMILY_MEMBER_JOINED,
         member.family_id,
         {"user_id": member.user_id, "display_name": member.user.display_name, "role": member.role},
@@ -69,7 +69,7 @@ async def create_family(session: AsyncSession, user: User, name: str) -> Family:
     member = FamilyMember(user=user, family=family, role=Role.ADMIN)
     session.add(member)
     await _commit_joining(session)
-    await publish_event(
+    await publisher.publish_event(
         EventType.FAMILY_CREATED, family.id, {"name": family.name, "created_by": user.id}
     )
     # Consumers build the member list from family.member_joined alone.
@@ -132,7 +132,7 @@ async def change_member_role(
     member = await _other_member(session, admin, user_id, "change the role of")
     member.role = role
     await session.commit()
-    await publish_event(
+    await publisher.publish_event(
         EventType.FAMILY_MEMBER_ROLE_CHANGED, member.family_id, {"user_id": user_id, "role": role}
     )
 
@@ -142,4 +142,6 @@ async def remove_member(session: AsyncSession, actor_id: uuid.UUID, user_id: uui
     member = await _other_member(session, admin, user_id, "remove")
     await session.delete(member)
     await session.commit()
-    await publish_event(EventType.FAMILY_MEMBER_REMOVED, member.family_id, {"user_id": user_id})
+    await publisher.publish_event(
+        EventType.FAMILY_MEMBER_REMOVED, member.family_id, {"user_id": user_id}
+    )

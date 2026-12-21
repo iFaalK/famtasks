@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.events.publisher import publish_event
+from app.events.publisher import publisher
 from app.models import RefreshToken, User
 from app.schemas.auth import RegisterRequest
 from app.security import DUMMY_PASSWORD_HASH, hash_password, hash_token, new_token, verify_password
@@ -32,7 +32,7 @@ async def register(session: AsyncSession, data: RegisterRequest) -> User:
         await session.rollback()
         raise ConflictError("Email is already registered") from exc
     await session.refresh(user)
-    await publish_event(
+    await publisher.publish_event(
         EventType.USER_REGISTERED, None, {"user_id": user.id, "display_name": user.display_name}
     )
     return user

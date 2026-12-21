@@ -11,7 +11,7 @@ Prometheus + Grafana, all in Docker Compose.
 | user-service | `/api/users` | `users` | `user.*`, `family.*` | — |
 | task-service | `/api/tasks` | `tasks` | `task.*` | `family.member_removed` |
 | collab-service | `/api/collab`, `/ws` | `collab` | `comment.created` | `task.*`, `family.*` |
-| calendar-service | `/api/calendar` | `calendar` | — | `task.created/updated/deleted` |
+| calendar-service | `/api/calendar` | `calendar` | — | `task.*` |
 | analytics-service | `/api/analytics` | `analytics` | — | `task.*`, `family.*` |
 
 - **user-service:** registration, login, JWT and refresh token (httpOnly cookie), Google

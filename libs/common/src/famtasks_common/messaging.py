@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 import aio_pika
 from aio_pika.abc import (
@@ -34,9 +36,10 @@ EventHandler = Callable[[EventEnvelope], Awaitable[None]]
 
 
 class EventPublisher:
-    def __init__(self, url: str, exchange: str) -> None:
+    def __init__(self, url: str, exchange: str, *, producer: str) -> None:
         self._url = url
         self._exchange_name = exchange
+        self._producer = producer
         self._connection: AbstractRobustConnection | None = None
         self._exchange: AbstractExchange | None = None
 
@@ -67,6 +70,21 @@ class EventPublisher:
             headers=headers,
         )
         await self._exchange.publish(message, routing_key=event.type, mandatory=False)
+
+    async def publish_event(
+        self, event_type: str, family_id: uuid.UUID | None, payload: dict[str, Any]
+    ) -> None:
+        # Called after commit: the change is saved, so a broker failure is only logged (no outbox).
+        event = EventEnvelope(
+            type=event_type, producer=self._producer, family_id=family_id, payload=payload
+        )
+        try:
+            await self.publish(event)
+        except Exception:
+            logger.exception(
+                "Event not published",
+                extra={"event_type": event_type, "event_id": str(event.event_id)},
+            )
 
 
 class EventConsumer:
