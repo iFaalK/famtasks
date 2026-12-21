@@ -44,11 +44,31 @@ The AMQP message also carries `message_id = event_id`, `type`, `app_id = produce
 | `task.deleted` | task-service | collab, calendar, analytics |
 | `comment.created` | collab-service | — |
 
-Payload fields are defined together with the business logic of each event (Sprint 2+).
 A breaking payload change bumps `version`.
+
+## Payloads
+
+Field names are snake_case, like the envelope. Ids are UUID strings. `family_id` is in the
+envelope, not repeated in the payload.
+
+### user-service
+
+| Type | `family_id` | Payload |
+|---|---|---|
+| `user.registered` | `null` | `user_id`, `display_name` |
+| `family.created` | the family | `name`, `created_by` |
+| `family.member_joined` | the family | `user_id`, `display_name`, `role` (`admin` \| `member`) |
+| `family.member_role_changed` | the family | `user_id`, `role` |
+| `family.member_removed` | the family | `user_id` |
+
+Creating a family publishes `family.created` and then `family.member_joined` for the creator
+(role `admin`), so the member list can be built from `family.member_joined` alone.
 
 ## Delivery guarantees
 
+- **Published after commit.** An event goes out only once the change is in the database. If
+  the broker is unavailable at that moment the event is logged as not published and lost; the
+  request still succeeds (there is no outbox).
 - **At least once.** A message is acked after its handler succeeds, so a crash means
   redelivery. Handlers must be idempotent (use `event_id`).
 - **Retry.** A failing handler is retried in-process with backoff (3 attempts), then the message
