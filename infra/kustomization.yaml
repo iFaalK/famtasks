@@ -1,5 +1,5 @@
 # The files of infra/ as ConfigMaps for Kubernetes (k3s/base includes this directory), so
-# Compose and the cluster run the same nginx, Postgres init and RabbitMQ configuration.
+# Compose and the cluster run the same nginx, Postgres, RabbitMQ and monitoring configuration.
 # Kustomize reads files only below its own directory, hence this file lives here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -26,3 +26,18 @@ configMapGenerator:
   - name: rabbitmq-definitions
     files:
       - rabbitmq/definitions.json
+  - name: prometheus-config
+    files:
+      - prometheus/prometheus.yml
+  - name: prometheus-rules
+    files:
+      - prometheus/rules/alerts.yml
+  - name: grafana-datasources
+    files:
+      - grafana/provisioning/datasources/prometheus.yml
+  - name: grafana-dashboard-providers
+    files:
+      - grafana/provisioning/dashboards/dashboards.yml
+  - name: grafana-dashboards
+    files:
+      - grafana/dashboards/services-overview.json

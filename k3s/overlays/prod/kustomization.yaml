@@ -1,0 +1,48 @@
+# A server with a domain: images from GHCR (.github/workflows/images.yml), HTTPS for famtasks.app
+# with a Let's Encrypt certificate (cert-manager, see docs/k3s.md), HTTP redirected to HTTPS.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: famtasks
+
+resources:
+  - ../../base
+  - redirect-https.yaml
+  - image-pull-secret.yaml
+
+# `latest` is pulled on every pod start; pin a release with `kustomize edit set image` and a
+# sha-<commit> tag.
+images:
+  - name: famtasks/user-service
+    newName: ghcr.io/ifaalk/famtasks/user-service
+    newTag: latest
+  - name: famtasks/task-service
+    newName: ghcr.io/ifaalk/famtasks/task-service
+    newTag: latest
+  - name: famtasks/collab-service
+    newName: ghcr.io/ifaalk/famtasks/collab-service
+    newTag: latest
+  - name: famtasks/calendar-service
+    newName: ghcr.io/ifaalk/famtasks/calendar-service
+    newTag: latest
+  - name: famtasks/analytics-service
+    newName: ghcr.io/ifaalk/famtasks/analytics-service
+    newTag: latest
+  - name: famtasks/frontend
+    newName: ghcr.io/ifaalk/famtasks/frontend
+    newTag: latest
+
+configMapGenerator:
+  - name: famtasks-config
+    behavior: merge
+    literals:
+      - PUBLIC_BASE_URL=https://famtasks.app
+      - GOOGLE_REDIRECT_URI=https://famtasks.app/api/users/auth/google/callback
+
+secretGenerator:
+  - name: famtasks-secrets
+    envs:
+      - secrets.env
+
+patches:
+  - path: ingress.yaml
