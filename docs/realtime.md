@@ -20,6 +20,7 @@ Every message is JSON `{"type": "...", "data": ...}`, field names in camelCase.
 | `presence` | ids of the family members online | the family, on every connect and disconnect |
 | `task.created`, `task.updated`, `task.status_changed`, `task.deleted` | the event payload ([events.md](events.md)) | the family; a private task only to its creator and assignee |
 | `family.member_joined`, `family.member_removed`, `family.member_role_changed` | the event payload | the family |
+| `calendar.event_created`, `calendar.event_updated`, `calendar.event_deleted` | the event payload | the family |
 | `comment.added`, `comment.updated` | the comment, as `GET /api/collab/comments` returns it | everyone who sees the task |
 | `comment.deleted` | `{"id", "taskId"}` | everyone who sees the task |
 

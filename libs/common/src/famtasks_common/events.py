@@ -19,6 +19,9 @@ class EventType(StrEnum):
     TASK_STATUS_CHANGED = "task.status_changed"
     TASK_DELETED = "task.deleted"
     COMMENT_CREATED = "comment.created"
+    CALENDAR_EVENT_CREATED = "calendar.event_created"
+    CALENDAR_EVENT_UPDATED = "calendar.event_updated"
+    CALENDAR_EVENT_DELETED = "calendar.event_deleted"
 
 
 class EventEnvelope(BaseModel):

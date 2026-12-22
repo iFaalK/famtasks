@@ -30,6 +30,7 @@
 
     { "source": "famtasks.events", "vhost": "/", "destination": "collab-service.events",    "destination_type": "queue", "routing_key": "task.*",   "arguments": {} },
     { "source": "famtasks.events", "vhost": "/", "destination": "collab-service.events",    "destination_type": "queue", "routing_key": "family.*", "arguments": {} },
+    { "source": "famtasks.events", "vhost": "/", "destination": "collab-service.events",    "destination_type": "queue", "routing_key": "calendar.*", "arguments": {} },
 
     { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.created", "arguments": {} },
     { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.updated", "arguments": {} },

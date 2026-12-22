@@ -43,6 +43,9 @@ The AMQP message also carries `message_id = event_id`, `type`, `app_id = produce
 | `task.status_changed` | task-service | collab, calendar, analytics |
 | `task.deleted` | task-service | collab, calendar, analytics |
 | `comment.created` | collab-service | — |
+| `calendar.event_created` | calendar-service | collab |
+| `calendar.event_updated` | calendar-service | collab |
+| `calendar.event_deleted` | calendar-service | collab |
 
 A breaking payload change bumps `version`.
 
@@ -108,6 +111,28 @@ a task's assignee (otherwise 422).
 - `task.*` and `family.member_*` add an entry to the family activity feed (the event id makes
   a redelivery harmless). Changes with `actor_id: null` update the copy but are not shown.
 - Each event is then sent to the family over the WebSocket (see [realtime.md](realtime.md)).
+- `calendar.*` is only relayed to the WebSocket; collab keeps no copy.
+
+### calendar-service
+
+`calendar.event_created`, `calendar.event_updated` and `calendar.event_deleted` share one
+payload: the event after the change (before the deletion for `event_deleted`) and who made it.
+
+| Field | Meaning |
+|---|---|
+| `event_id`, `title` | the event |
+| `starts_at`, `ends_at`, `all_day` | when; an all-day event runs from local midnight, in UTC |
+| `created_by` | its author |
+| `task_id` | the linked task, or `null` |
+| `participant_ids` | family members taking part |
+| `actor_id` | who created, changed or deleted it |
+
+### What calendar-service consumes
+
+- `task.*`: a copy of each task for the deadlines in the calendar (`due_at`, `status`,
+  `visibility`, `version`; an older `version` is ignored).
+- `family.member_joined` and `family.member_removed`: who may be a participant. A removed
+  member also leaves every event and loses their iCal token.
 
 ## Delivery guarantees
 
