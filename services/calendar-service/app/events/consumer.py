@@ -1,4 +1,4 @@
-"""Subscriptions of calendar-service. Queue bindings live in infra/rabbitmq/definitions.json."""
+# A new subscription also needs a binding in infra/rabbitmq/definitions.json.
 
 import logging
 
@@ -18,7 +18,6 @@ SUBSCRIBED_EVENTS = (
 
 
 async def log_event(event: EventEnvelope) -> None:
-    # Sprint 1: no business logic yet, the event is only acknowledged.
     logger.info("Event received", extra={"event_type": event.type, "event_id": str(event.event_id)})
 
 

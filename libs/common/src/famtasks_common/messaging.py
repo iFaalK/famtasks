@@ -1,14 +1,5 @@
-"""RabbitMQ publisher and consumer (aio-pika).
-
-Topology (exchange, queues, DLQ, bindings) is owned by infra/rabbitmq/definitions.json and
-loaded by rabbitmq-init; here it is only looked up, never declared.
-
-Consumer semantics: at-least-once. A message is acked after its handler succeeds. A failing
-handler is retried in-process with backoff; after ``max_attempts`` the message is rejected
-without requeue and RabbitMQ dead-letters it to ``<queue>.dlq``. Invalid messages go to the
-DLQ at once. Events without a registered handler are acked and skipped. Handlers must be
-idempotent: a message can be redelivered after a crash.
-"""
+# Topology (exchange, queues, DLQ, bindings) comes from infra/rabbitmq/definitions.json:
+# here it is only looked up, never declared. Delivery rules are in docs/events.md.
 
 from __future__ import annotations
 
@@ -129,8 +120,6 @@ class EventConsumer:
         return self._connection is not None and not self._connection.is_closed
 
     def on(self, event_type: str) -> Callable[[EventHandler], EventHandler]:
-        """Register a handler: ``@consumer.on("task.created")``."""
-
         def register(handler: EventHandler) -> EventHandler:
             self._handlers[event_type] = handler
             return handler

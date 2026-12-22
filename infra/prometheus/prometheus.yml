@@ -5,7 +5,7 @@ global:
   external_labels:
     project: famtasks
 
-# Alerts are evaluated here and visible at /alerts (no Alertmanager in Sprint 1).
+# Alerts are evaluated here and visible at /alerts (no Alertmanager).
 rule_files:
   - /etc/prometheus/rules/*.yml
 

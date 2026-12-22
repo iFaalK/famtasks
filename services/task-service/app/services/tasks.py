@@ -71,7 +71,6 @@ def _day_start(day: date) -> datetime:
 async def search_tasks(
     session: AsyncSession, member: Member, query: TaskQuery
 ) -> tuple[list[Task], int]:
-    """Tasks visible to the member that match every given filter, one page of them."""
     conditions = [visible_to(member)]
     if tsquery := _prefix_tsquery(query.q):
         conditions.append(Task.search_vector.op("@@")(func.to_tsquery("simple", tsquery)))
@@ -259,8 +258,7 @@ async def delete_task(session: AsyncSession, member: Member, task_id: uuid.UUID)
 
 
 async def unassign_member(session: AsyncSession, family_id: uuid.UUID, user_id: uuid.UUID) -> None:
-    # A user who left the family: their tasks stay, without an assignee. actor_id is null,
-    # task-service makes this change itself.
+    # actor_id is null: task-service makes this change itself.
     tasks = list(
         await session.scalars(
             select(Task).where(Task.family_id == family_id, Task.assignee_id == user_id)

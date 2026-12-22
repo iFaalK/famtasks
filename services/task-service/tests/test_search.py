@@ -37,7 +37,7 @@ async def test_full_text_search(api: httpx.AsyncClient) -> None:
 
     assert await titles(api, q="молоко") == ["Купити молоко"]
     assert await titles(api, q="мол") == ["Купити молоко"]  # prefix, search as you type
-    assert await titles(api, q="вівсяне") == ["Купити молоко"]  # description too
+    assert await titles(api, q="вівсяне") == ["Купити молоко"]
     assert await titles(api, q="BUY oat") == ["Buy milk"]  # every word, any case
     assert await titles(api, q="milk посуд") == []
     assert len(await titles(api, q="  !!! ")) == 3  # nothing searchable: no filter

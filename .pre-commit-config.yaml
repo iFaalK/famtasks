@@ -1,5 +1,4 @@
 # Install once: `uvx pre-commit install` (or `pip install pre-commit && pre-commit install`).
-# Run on everything: `pre-commit run --all-files`. Update hook versions: `pre-commit autoupdate`.
 # Frontend linting (ESLint/Prettier) runs through npm scripts, not here.
 default_install_hook_types: [pre-commit]
 exclude: ^frontend/(dist|node_modules)/

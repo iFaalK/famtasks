@@ -92,7 +92,6 @@ def test_refresh_rotates_the_token(db_client: TestClient) -> None:
     new = db_client.cookies[REFRESH_COOKIE]
     assert new != old
 
-    # The spent token no longer works.
     db_client.cookies.clear()
     db_client.cookies.set(REFRESH_COOKIE, old, path="/api/users/auth")
     assert db_client.post(REFRESH).status_code == 401

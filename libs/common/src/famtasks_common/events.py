@@ -1,8 +1,3 @@
-"""Event envelope shared by all producers and consumers (see docs/events.md).
-
-The routing key on the ``famtasks.events`` exchange equals ``type``.
-"""
-
 from __future__ import annotations
 
 import uuid

@@ -1,4 +1,4 @@
-"""Subscriptions of task-service. Queue bindings live in infra/rabbitmq/definitions.json."""
+# A new subscription also needs a binding in infra/rabbitmq/definitions.json.
 
 import uuid
 

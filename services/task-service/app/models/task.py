@@ -37,7 +37,7 @@ class TaskPriority(StrEnum):
 
 class TaskVisibility(StrEnum):
     FAMILY = "family"
-    PRIVATE = "private"  # seen only by the creator and the assignee
+    PRIVATE = "private"
 
 
 def _in(column: str, enum: type[StrEnum]) -> str:

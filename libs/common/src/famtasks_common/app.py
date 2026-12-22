@@ -1,10 +1,3 @@
-"""``create_app``: the FastAPI app every service starts from.
-
-Wires JSON logging, the request id middleware, the error format, JWT verification,
-/health and /ready (at the root and under the service's API prefix, since nginx does not strip
-it), /metrics, and OpenAPI docs under the prefix.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -48,6 +41,7 @@ def create_app(
 
     health_router = build_health_router(settings.service_name, readiness_checks or {})
     app.include_router(health_router)
+    # Also under the prefix: nginx passes the path through unchanged.
     app.include_router(health_router, prefix=api_prefix)
     for router in routers:
         app.include_router(router)

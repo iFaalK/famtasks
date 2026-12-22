@@ -1,5 +1,3 @@
-"""Password hashing (stdlib scrypt) and opaque tokens (refresh tokens, invitations)."""
-
 import asyncio
 import base64
 import hashlib

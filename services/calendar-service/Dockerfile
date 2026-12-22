@@ -1,6 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Build context is the repository root (libs/common is copied as a path dependency):
-#   docker build -f services/calendar-service/Dockerfile .
+# Build context is the repository root: libs/common is a path dependency.
 
 ARG PYTHON_IMAGE=python:3.12-slim-bookworm
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.12.5
@@ -8,7 +7,6 @@ ARG SERVICE=calendar-service
 
 FROM ${UV_IMAGE} AS uv
 
-# ---------- builder: install locked dependencies into /opt/venv ----------
 FROM ${PYTHON_IMAGE} AS builder
 ARG SERVICE
 COPY --from=uv /uv /uvx /bin/
@@ -25,7 +23,6 @@ RUN --mount=type=cache,target=/root/.cache/uv     uv sync --frozen --no-dev --no
 COPY services/${SERVICE} ./
 RUN --mount=type=cache,target=/root/.cache/uv     uv sync --frozen --no-dev
 
-# ---------- runtime: no build tools, non-root ----------
 FROM ${PYTHON_IMAGE} AS runtime
 ARG SERVICE
 ENV PYTHONDONTWRITEBYTECODE=1     PYTHONUNBUFFERED=1     PATH="/opt/venv/bin:${PATH}"     SERVICE_NAME=${SERVICE}

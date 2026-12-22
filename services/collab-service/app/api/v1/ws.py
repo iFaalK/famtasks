@@ -1,9 +1,5 @@
-"""Realtime channel: ``/ws?token=<access JWT>``.
-
-Messages are JSON ``{"type": ..., "data": ...}``. The server sends ``{"type": "ping"}`` every
-``PING_INTERVAL`` seconds and closes the connection if no ``{"type": "pong"}`` came back before
-the next ping. Broadcasting family events comes with the business logic.
-"""
+# Protocol agreed with the frontend: JSON {"type", "data"}; the server pings every
+# PING_INTERVAL and closes the connection if no pong came back before the next ping.
 
 import asyncio
 import json
@@ -40,7 +36,7 @@ async def realtime(websocket: WebSocket, token: str = "") -> None:
 
 
 async def _ping_and_wait_for_pong(websocket: WebSocket) -> bool:
-    """Send a ping, read client messages until the next ping is due. True if a pong came."""
+    """True if a pong came before the next ping is due."""
     await websocket.send_json({"type": "ping", "data": None})
     loop = asyncio.get_running_loop()
     deadline = loop.time() + PING_INTERVAL

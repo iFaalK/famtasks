@@ -18,7 +18,7 @@ from famtasks_common.events import EventEnvelope
 
 @pytest.fixture(autouse=True)
 def cheap_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Real scrypt cost takes ~0.7 s per hash; tests only need the logic."""
+    # Real scrypt cost takes ~0.7 s per hash; tests only need the logic.
     monkeypatch.setattr("app.security._N", 2**4)
 
 
@@ -41,7 +41,6 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture
 async def db_client() -> AsyncIterator[TestClient]:
-    """Client backed by an in-memory SQLite database, fresh for each test."""
     engine = create_async_engine(
         "sqlite+aiosqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )

@@ -1,5 +1,3 @@
-"""Alembic environment shared by the services: ``migrations/env.py`` calls ``run_migrations``."""
-
 import asyncio
 from typing import Any
 

@@ -94,7 +94,7 @@ def test_new_user_signs_in(
     assert GOOGLE_COOKIE not in db_client.cookies
     assert [e.type for e in events] == ["user.registered"]
 
-    assert claims(sign_in(db_client))["sub"] == me["id"]  # the same account next time
+    assert claims(sign_in(db_client))["sub"] == me["id"]
     assert len(events) == 1
 
 
@@ -110,7 +110,7 @@ def test_existing_account_is_linked_by_email(
     assert claims(sign_in(db_client))["sub"] == user["id"]
     assert events == []
     login = db_client.post(LOGIN, json={"email": user["email"], "password": "correct-horse"})
-    assert login.status_code == 200  # the password still works
+    assert login.status_code == 200
 
 
 @pytest.mark.parametrize(

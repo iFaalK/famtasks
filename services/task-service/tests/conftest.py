@@ -49,7 +49,6 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture
 async def sessions() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    """Sessions on a fresh schema in the test database."""
     engine = create_async_engine(
         TEST_DATABASE_URL,
         poolclass=NullPool,
@@ -91,7 +90,6 @@ async def join(
 
 
 def auth(user_id: uuid.UUID, family_id: uuid.UUID | None, role: str = "member") -> dict[str, str]:
-    """Headers with a token as user-service issues it."""
     claims = {"familyId": str(family_id), "role": role} if family_id else {}
     token = create_access_token(user_id, get_settings(), **claims)
     return {"Authorization": f"Bearer {token}"}

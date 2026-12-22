@@ -1,9 +1,3 @@
-"""Base settings shared by every service.
-
-Each service subclasses ``BaseServiceSettings`` in ``app/config.py``. Values come from
-environment variables (see docker-compose.yml), case-insensitive: ``DB_HOST`` -> ``db_host``.
-"""
-
 from __future__ import annotations
 
 from pydantic import SecretStr
@@ -37,7 +31,7 @@ class BaseServiceSettings(BaseSettings):
 
     @property
     def database_url(self) -> URL:
-        """asyncpg URL; ``URL.create`` escapes credentials, unlike string formatting."""
+        # URL.create escapes credentials, unlike string formatting.
         return URL.create(
             drivername="postgresql+asyncpg",
             username=self.db_user,

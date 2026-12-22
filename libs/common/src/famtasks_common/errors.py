@@ -1,5 +1,3 @@
-"""Single error format for every service: ``{"error": {"code": ..., "message": ...}}``."""
-
 from __future__ import annotations
 
 import logging

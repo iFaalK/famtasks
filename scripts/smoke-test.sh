@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Smoke test of a running stack, through the nginx gateway only.
-#   ./scripts/smoke-test.sh                       # http://localhost
-#   BASE_URL=http://localhost:8080 ./scripts/smoke-test.sh
-# Env: BASE_URL (default http://localhost), SMOKE_TIMEOUT seconds to wait for the gateway (default 120).
-# Exit code: 0 when every check passes, 1 otherwise.
+# Smoke test of a running stack through the nginx gateway.
+# Env: BASE_URL (default http://localhost), SMOKE_TIMEOUT seconds (default 120).
 
 set -uo pipefail
 
@@ -58,7 +55,6 @@ body_contains() {
 
 echo "Smoke test against ${BASE_URL}"
 
-# ---------- wait for the gateway ----------
 echo "Waiting for gateway (up to ${SMOKE_TIMEOUT}s)..."
 deadline=$((SECONDS + SMOKE_TIMEOUT))
 until curl -fsS --max-time 3 -o /dev/null "${BASE_URL}/healthz" 2>/dev/null; do
@@ -80,14 +76,12 @@ fi
 expect_status /api/does-not-exist 404
 body_contains "unknown API route uses the error format" '"error"'
 
-# ---------- every service: liveness and readiness ----------
 for prefix in "${SERVICE_PREFIXES[@]}"; do
     echo "Service ${prefix}"
     expect_status "${prefix}/health" 200
     expect_status "${prefix}/ready" 200
 done
 
-# ---------- auth is enforced, public endpoints stay public ----------
 echo "Auth"
 expect_status /api/tasks 401
 body_contains "401 uses the error format" '"error"'

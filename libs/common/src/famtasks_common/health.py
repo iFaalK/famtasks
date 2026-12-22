@@ -1,8 +1,3 @@
-"""/health (liveness: the process answers) and /ready (readiness: dependencies are reachable).
-
-A readiness check is an async callable that raises when its dependency is not usable.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -13,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+# Raises when its dependency is not usable.
 ReadinessCheck = Callable[[], Awaitable[None]]
 
 CHECK_TIMEOUT_SECONDS = 2.0
@@ -27,8 +23,6 @@ def database_check(engine: AsyncEngine) -> ReadinessCheck:
 
 
 def connection_check(client: object) -> ReadinessCheck:
-    """For EventPublisher / EventConsumer (anything with ``is_connected``)."""
-
     async def check() -> None:
         if not getattr(client, "is_connected", False):
             raise ConnectionError("not connected")

@@ -1,7 +1,5 @@
-# FamTasks developer commands. `make help` lists them.
-# Docker targets use docker-compose.yml + docker-compose.override.yml (dev);
-# set COMPOSE="docker compose -f docker-compose.yml" for a prod-like stack.
-# Python targets run through uv inside each service directory.
+# `make help` lists the targets. COMPOSE="docker compose -f docker-compose.yml" for a
+# prod-like stack.
 
 SHELL := bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -24,7 +22,6 @@ help: ## Show this help
 	@echo
 	@echo "  s=<service>  limits test/lint/fmt/logs/migrate to one service, e.g. s=task-service"
 
-# ---------- Docker stack ----------
 .PHONY: env up down build logs ps restart
 env: ## Create .env from .env.example if it does not exist
 	@test -f .env || { cp .env.example .env; echo "Created .env from .env.example"; }
@@ -51,7 +48,6 @@ restart: ## Restart application services (or s=<service>)
 clean: ## Stop the stack and delete its volumes (DB, RabbitMQ, metrics)
 	$(COMPOSE) down -v
 
-# ---------- Database ----------
 .PHONY: migrate new-migration db-check
 migrate: ## Apply migrations in running containers (all, or s=<service>)
 	@for svc in $(TARGET_SERVICES); do \
@@ -67,7 +63,6 @@ new-migration: ## Autogenerate a migration: make new-migration s=task-service m=
 db-check: ## Verify that each service role only reaches its own schema
 	COMPOSE="$(COMPOSE)" ./scripts/check-db-isolation.sh
 
-# ---------- Python quality ----------
 .PHONY: sync test lint fmt
 sync: ## Install locked dependencies for libs/common and every service
 	@for dir in $(TARGET_PY_DIRS); do \
@@ -95,7 +90,6 @@ fmt: ## Auto-fix lint issues and format (all, or s=<service>)
 		uv run --directory $$dir --frozen ruff format . ; \
 	done
 
-# ---------- Checks against a running stack ----------
 .PHONY: smoke
 smoke: ## Smoke test through the gateway (BASE_URL=http://localhost)
 	./scripts/smoke-test.sh

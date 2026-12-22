@@ -1,5 +1,3 @@
-"""Family analytics, all for the caller's family and a ?from=&to= period."""
-
 from fastapi import APIRouter, Depends
 
 from famtasks_common import NotImplementedYetError, get_current_user

@@ -12,7 +12,7 @@ groups:
 
   - name: famtasks-http
     rules:
-      # Note: Sprint 1 stub endpoints answer 501, which counts as 5xx.
+      # Stub endpoints answer 501, which counts as 5xx.
       - alert: HighErrorRate
         expr: |
           (

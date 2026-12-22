@@ -10,8 +10,6 @@ from famtasks_common.errors import ForbiddenError
 
 @dataclass(frozen=True, slots=True)
 class Member:
-    """The caller as a family member, taken from the ``familyId`` and ``role`` token claims."""
-
     user_id: uuid.UUID
     family_id: uuid.UUID
     is_admin: bool

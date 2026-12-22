@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Creates one schema and one login role per service. Each role owns only its own schema,
-# has search_path pinned to it and gets no access to other schemas or to "public".
-#
-# Runs once, when the postgres data volume is empty (docker-entrypoint-initdb.d).
-# Passwords come from env, which is why this is a .sh and not a .sql file.
-# The body runs in a subshell so the script is safe whether the entrypoint executes or sources it.
+# One schema and one login role per service, no access to other schemas or "public".
+# Runs once, on an empty data volume. A .sh, not .sql, because passwords come from env;
+# the subshell makes it safe whether the entrypoint executes or sources it.
 
 famtasks_init_schemas() (
     set -euo pipefail
