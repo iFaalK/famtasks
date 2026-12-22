@@ -22,10 +22,10 @@ def make_token() -> str:
 
 
 @pytest.mark.parametrize(("method", "path"), PROTECTED)
-def test_endpoints_require_token_and_are_stubs(client: TestClient, method: str, path: str) -> None:
+def test_endpoints_require_a_family_member(client: TestClient, method: str, path: str) -> None:
     assert client.request(method, path).status_code == 401
     response = client.request(method, path, headers={"Authorization": f"Bearer {make_token()}"})
-    assert response.status_code == 501
+    assert response.status_code == 403  # a token without a family
 
 
 def test_websocket_rejects_missing_token(client: TestClient) -> None:
@@ -34,7 +34,10 @@ def test_websocket_rejects_missing_token(client: TestClient) -> None:
     assert exc.value.code == 1008
 
 
-def test_websocket_pings_authenticated_client(client: TestClient) -> None:
-    with client.websocket_connect(f"/ws?token={make_token()}") as ws:
-        assert ws.receive_json() == {"type": "ping", "data": None}
-        ws.send_json({"type": "pong"})
+def test_websocket_rejects_user_without_family(client: TestClient) -> None:
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(f"/ws?token={make_token()}"),
+    ):
+        pass
+    assert exc.value.code == 1008

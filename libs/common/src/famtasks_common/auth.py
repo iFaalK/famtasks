@@ -3,13 +3,13 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Protocol
+from typing import Annotated, Any, Protocol
 
 import jwt
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from famtasks_common.errors import UnauthorizedError
+from famtasks_common.errors import ForbiddenError, UnauthorizedError
 from famtasks_common.settings import BaseServiceSettings
 
 ACCESS_TOKEN_TYPE = "access"
@@ -77,3 +77,29 @@ async def get_current_user(
     if credentials is None:
         raise UnauthorizedError()
     return authenticate_token(credentials.credentials, request.app.state.token_verifier)
+
+
+@dataclass(frozen=True, slots=True)
+class Member:
+    user_id: uuid.UUID
+    family_id: uuid.UUID
+    is_admin: bool
+
+
+def member_from_user(user: CurrentUser) -> Member:
+    # user-service puts the family into the token, other services do not ask it.
+    family_id = user.claims.get("familyId")
+    if not family_id:
+        raise ForbiddenError("Join a family first")
+    return Member(
+        user_id=user.id,
+        family_id=uuid.UUID(family_id),
+        is_admin=user.claims.get("role") == "admin",
+    )
+
+
+async def get_member(user: Annotated[CurrentUser, Depends(get_current_user)]) -> Member:
+    return member_from_user(user)
+
+
+MemberDep = Annotated[Member, Depends(get_member)]

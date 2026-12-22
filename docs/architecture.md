@@ -19,7 +19,8 @@ Prometheus + Grafana, all in Docker Compose.
 - **task-service:** tasks (status `todo`, `in_progress`, `done`, `abandoned`; priority; assignee;
   due date; labels; `family` or `private` visibility; optimistic locking by `version`), family
   labels, full-text search.
-- **collab-service:** task comments, family activity feed, WebSocket channel.
+- **collab-service:** task comments, family activity feed, WebSocket channel with presence
+  ([realtime.md](realtime.md)). Runs as a single replica: connections live in the process.
 - **calendar-service:** family events plus task deadlines, iCal export by a secret token.
 - **analytics-service:** summary, per-member productivity, trend and CSV report, built only from
   events.

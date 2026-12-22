@@ -94,6 +94,21 @@ task-service keeps its own list of family members (`family_members`) from
 `family.member_joined` and `family.member_removed`, and accepts only a member of the family as
 a task's assignee (otherwise 422).
 
+### collab-service
+
+| Type | `family_id` | Payload |
+|---|---|---|
+| `comment.created` | the family | `comment_id`, `task_id`, `author_id` |
+
+### What collab-service consumes
+
+- `family.member_joined`: the user's name, for comments and the activity feed.
+- `task.*`: a copy of each task (`title`, `visibility`, `created_by`, `assignee_id`, `version`;
+  an older `version` is ignored). `task.deleted` removes it with its comments.
+- `task.*` and `family.member_*` add an entry to the family activity feed (the event id makes
+  a redelivery harmless). Changes with `actor_id: null` update the copy but are not shown.
+- Each event is then sent to the family over the WebSocket (see [realtime.md](realtime.md)).
+
 ## Delivery guarantees
 
 - **Published after commit.** An event goes out only once the change is in the database. If
