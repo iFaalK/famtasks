@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 import uuid
 
@@ -14,6 +15,8 @@ from famtasks_common.logs import request_id_var
 
 REQUEST_ID_HEADER = "X-Request-ID"
 _QUIET_PATHS = ("/health", "/ready", "/metrics")
+# Paths that carry a secret (the iCal feed token) are logged without it, as nginx does.
+_SECRET_PATH = re.compile(r"^(/api/calendar/ical/)[^/]+")
 
 access_logger = logging.getLogger("famtasks.access")
 
@@ -48,7 +51,7 @@ class RequestContextMiddleware:
                 access_logger.info(
                     "%s %s %s",
                     scope["method"],
-                    path,
+                    _SECRET_PATH.sub(r"\1***", path),
                     status_code,
                     extra={"status": status_code, "duration_ms": _ms_since(started)},
                 )

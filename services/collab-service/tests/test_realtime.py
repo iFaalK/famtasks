@@ -62,15 +62,10 @@ def token(user_id: uuid.UUID) -> str:
     return create_access_token(user_id, get_settings(), familyId=str(FAMILY), role="member")
 
 
-def test_websocket_presence(client: TestClient) -> None:
+# One connection only: TestClient runs each WebSocket on its own event loop, so a send from
+# one connection to another is not delivered reliably. Hub tests above cover the fan-out.
+def test_websocket_presence_and_ping(client: TestClient) -> None:
     with client.websocket_connect(f"/ws?token={token(ALICE_ID)}") as alice:
         assert alice.receive_json() == {"type": "presence", "data": [str(ALICE_ID)]}
         assert alice.receive_json() == {"type": "ping", "data": None}
         alice.send_json({"type": "pong"})
-
-        with client.websocket_connect(f"/ws?token={token(BOB_ID)}") as bob:
-            both = sorted([str(ALICE_ID), str(BOB_ID)])
-            assert bob.receive_json() == {"type": "presence", "data": both}
-            assert alice.receive_json() == {"type": "presence", "data": both}
-
-        assert alice.receive_json() == {"type": "presence", "data": [str(ALICE_ID)]}

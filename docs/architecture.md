@@ -10,8 +10,8 @@ Prometheus + Grafana, all in Docker Compose.
 |---|---|---|---|---|
 | user-service | `/api/users` | `users` | `user.*`, `family.*` | — |
 | task-service | `/api/tasks` | `tasks` | `task.*` | `family.member_joined`, `family.member_removed` |
-| collab-service | `/api/collab`, `/ws` | `collab` | `comment.created` | `task.*`, `family.*` |
-| calendar-service | `/api/calendar` | `calendar` | — | `task.*` |
+| collab-service | `/api/collab`, `/ws` | `collab` | `comment.created` | `task.*`, `family.*`, `calendar.*` |
+| calendar-service | `/api/calendar` | `calendar` | `calendar.*` | `task.*`, `family.member_joined`, `family.member_removed` |
 | analytics-service | `/api/analytics` | `analytics` | — | `task.*`, `family.*` |
 
 - **user-service:** registration, login, JWT and refresh token (httpOnly cookie), Google
@@ -21,7 +21,8 @@ Prometheus + Grafana, all in Docker Compose.
   labels, full-text search.
 - **collab-service:** task comments, family activity feed, WebSocket channel with presence
   ([realtime.md](realtime.md)). Runs as a single replica: connections live in the process.
-- **calendar-service:** family events plus task deadlines, iCal export by a secret token.
+- **calendar-service:** family events plus task deadlines, iCal export by a secret token
+  ([calendar.md](calendar.md)).
 - **analytics-service:** summary, per-member productivity, trend and CSV report, built only from
   events.
 

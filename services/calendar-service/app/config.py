@@ -7,6 +7,8 @@ class Settings(BaseServiceSettings):
     service_name: str = "calendar-service"
     db_schema: str = "calendar"
     rabbitmq_queue: str = "calendar-service.events"
+    # The iCal feed has no user time zone: all-day events become dates in this one.
+    ical_timezone: str = "Europe/Kyiv"
 
 
 @lru_cache

@@ -7,6 +7,8 @@ dependencies = [
     "famtasks-common",
     "uvicorn[standard]>=0.32",
     "alembic>=1.14",
+    # zoneinfo data for ICAL_TIMEZONE: Windows and slim images have no system copy.
+    "tzdata>=2024.1",
 ]
 
 [dependency-groups]

@@ -175,3 +175,13 @@ async def test_events_are_sent_to_the_family(sent: list[tuple[str, dict, set | N
         None,
     )
     assert (updated, only) == ("task.updated", {ALICE_ID, BOB_ID})
+
+
+async def test_calendar_events_are_relayed(sent: list[tuple[str, dict, set | None]]) -> None:
+    payload = {"event_id": str(uuid.uuid4()), "title": "Dinner", "actor_id": str(ALICE_ID)}
+    types = ["calendar.event_created", "calendar.event_updated", "calendar.event_deleted"]
+    for event_type in types:
+        await consumer.consumer._handlers[event_type](event(event_type, payload))
+
+    data = {"eventId": payload["event_id"], "title": "Dinner", "actorId": str(ALICE_ID)}
+    assert sent == [(event_type, data, None) for event_type in types]

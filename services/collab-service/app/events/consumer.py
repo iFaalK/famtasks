@@ -54,6 +54,14 @@ async def _broadcast_family_event(event: EventEnvelope) -> None:
 for _event_type in TASK_EVENTS:
     consumer.on(_event_type)(task_event)
 
+# Calendar events are relayed as is: collab keeps no copy of them.
+for _event_type in (
+    EventType.CALENDAR_EVENT_CREATED,
+    EventType.CALENDAR_EVENT_UPDATED,
+    EventType.CALENDAR_EVENT_DELETED,
+):
+    consumer.on(_event_type)(_broadcast_family_event)
+
 
 @consumer.on(EventType.FAMILY_MEMBER_JOINED)
 async def member_joined(event: EventEnvelope) -> None:
