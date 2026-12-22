@@ -1,3 +1,4 @@
+import logging
 import uuid
 from collections.abc import Iterator
 
@@ -13,6 +14,7 @@ from famtasks_common import (
     get_current_user,
 )
 from famtasks_common.auth import create_access_token
+from famtasks_common.logs import configure_logging
 
 settings = BaseServiceSettings(service_name="test-service", jwt_secret="test-secret-" + "x" * 32)
 
@@ -94,3 +96,9 @@ def test_ical_token_is_not_logged(client: TestClient, caplog: pytest.LogCaptureF
         client.get("/api/calendar/ical/secret-token.ics")
     access = [r.getMessage() for r in caplog.records if r.name == "famtasks.access"]
     assert access == ["GET /api/calendar/ical/*** 404"]
+
+
+def test_only_one_access_log() -> None:
+    configure_logging("test-service")
+    assert not logging.getLogger("uvicorn.access").hasHandlers()
+    assert logging.getLogger("uvicorn.error").hasHandlers()

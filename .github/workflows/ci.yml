@@ -82,6 +82,8 @@ jobs:
       - name: Build and start the stack
         run: $COMPOSE up -d --build
       - run: ./scripts/smoke-test.sh
+      - name: iCal token from the smoke test is not in the logs
+        run: "! $COMPOSE logs --no-color | grep smoke-test-token"
       - run: ./scripts/check-db-isolation.sh
       - name: Logs on failure
         if: failure()
@@ -110,6 +112,8 @@ jobs:
       - run: make k3s-images
       - run: make k3s-up
       - run: ./scripts/smoke-test.sh
+      - name: iCal token from the smoke test is not in the logs
+        run: "! kubectl -n famtasks logs -l app.kubernetes.io/part-of=famtasks --all-containers --tail=-1 | grep smoke-test-token"
       - name: Cluster state on failure
         if: failure()
         run: |
