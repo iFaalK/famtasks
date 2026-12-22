@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-service
+  labels: &labels
+    app.kubernetes.io/name: task-service
+    app.kubernetes.io/component: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: task-service
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      containers:
+        - name: app
+          image: famtasks/task-service:dev
+          env:
+            - name: SERVICE_NAME
+              value: task-service
+            - name: DB_SCHEMA
+              value: tasks
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: famtasks-config
+                  key: TASK_SERVICE_DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: famtasks-secrets
+                  key: TASK_SERVICE_DB_PASSWORD
+            - name: RABBITMQ_QUEUE
+              value: task-service.events
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: task-service
+  labels:
+    app.kubernetes.io/name: task-service
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    app.kubernetes.io/name: task-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

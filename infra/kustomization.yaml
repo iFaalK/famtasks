@@ -1,0 +1,28 @@
+# The files of infra/ as ConfigMaps for Kubernetes (k3s/base includes this directory), so
+# Compose and the cluster run the same nginx, Postgres init and RabbitMQ configuration.
+# Kustomize reads files only below its own directory, hence this file lives here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+configMapGenerator:
+  - name: nginx-config
+    files:
+      - nginx/nginx.conf
+  - name: nginx-conf-d
+    files:
+      - nginx/conf.d/famtasks.conf
+  # upstreams.conf is not here: the cluster has its own (k3s/base/gateway/upstreams.conf).
+  - name: nginx-snippets
+    files:
+      - nginx/snippets/api-proxy.conf
+      - nginx/snippets/famtasks-app.conf
+  - name: postgres-init
+    files:
+      - postgres/init/01-init-schemas.sh
+  - name: rabbitmq-config
+    files:
+      - rabbitmq/rabbitmq.conf
+      - rabbitmq/enabled_plugins
+  - name: rabbitmq-definitions
+    files:
+      - rabbitmq/definitions.json

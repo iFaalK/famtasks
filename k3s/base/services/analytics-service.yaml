@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-service
+  labels: &labels
+    app.kubernetes.io/name: analytics-service
+    app.kubernetes.io/component: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: analytics-service
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      containers:
+        - name: app
+          image: famtasks/analytics-service:dev
+          env:
+            - name: SERVICE_NAME
+              value: analytics-service
+            - name: DB_SCHEMA
+              value: analytics
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: famtasks-config
+                  key: ANALYTICS_SERVICE_DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: famtasks-secrets
+                  key: ANALYTICS_SERVICE_DB_PASSWORD
+            - name: RABBITMQ_QUEUE
+              value: analytics-service.events
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-service
+  labels:
+    app.kubernetes.io/name: analytics-service
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    app.kubernetes.io/name: analytics-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

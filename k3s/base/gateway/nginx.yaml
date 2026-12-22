@@ -1,0 +1,83 @@
+# The same gateway as in Compose (infra/nginx), behind the Traefik Ingress: routing, the common
+# error format, rate limits and security headers stay in one place.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+  labels: &labels
+    app.kubernetes.io/name: nginx
+    app.kubernetes.io/component: gateway
+spec:
+  # Rate limits are counted per pod: a second replica would double them.
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nginx
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: conf-d
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: snippets
+              mountPath: /etc/nginx/snippets
+              readOnly: true
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: nginx-config
+        - name: conf-d
+          configMap:
+            name: nginx-conf-d
+        # Shared snippets from infra/ plus the cluster's upstreams.conf in one directory.
+        - name: snippets
+          projected:
+            sources:
+              - configMap:
+                  name: nginx-snippets
+              - configMap:
+                  name: nginx-upstreams
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx
+  labels:
+    app.kubernetes.io/name: nginx
+    app.kubernetes.io/component: gateway
+spec:
+  selector:
+    app.kubernetes.io/name: nginx
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

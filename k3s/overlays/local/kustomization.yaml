@@ -1,0 +1,14 @@
+# Local k3s (or k3d): images built by Compose and imported into the cluster, http://localhost.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Also here: the overlay's own resources (the secret) are outside the base's namespace.
+namespace: famtasks
+
+resources:
+  - ../../base
+
+secretGenerator:
+  - name: famtasks-secrets
+    envs:
+      - secrets.env

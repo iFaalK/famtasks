@@ -36,3 +36,6 @@ Thumbs.db
 
 # Local tooling
 .claude/settings.local.json
+
+# Kubernetes secrets of an overlay
+k3s/overlays/*/secrets.env

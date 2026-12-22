@@ -2,7 +2,7 @@
 
 FamTasks is a browser app where family members create, assign and track tasks together in real
 time. Five Python services behind one NGINX gateway, a React SPA, PostgreSQL, RabbitMQ and
-Prometheus + Grafana, all in Docker Compose.
+Prometheus + Grafana, all in Docker Compose; the app also runs on k3s ([k3s.md](k3s.md)).
 
 ## Services
 

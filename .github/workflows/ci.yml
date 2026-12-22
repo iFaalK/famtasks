@@ -89,3 +89,30 @@ jobs:
       - name: Tear down
         if: always()
         run: $COMPOSE down -v
+
+  # The same stack on k3s (in Docker via k3d) from k3s/overlays/local, then the same smoke test.
+  k3s-smoke:
+    runs-on: ubuntu-latest
+    needs: [python, frontend]
+    env:
+      K3D_VERSION: v5.8.3
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - name: Install k3d
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/k3d" \
+            "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
+          chmod +x "$HOME/.local/bin/k3d"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: make k3s-cluster
+      - run: make k3s-images
+      - run: make k3s-up
+      - run: ./scripts/smoke-test.sh
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n famtasks get pods,svc,pvc,ingress -o wide
+          kubectl -n famtasks get events --sort-by=.lastTimestamp | tail -50
+          kubectl -n famtasks logs -l app.kubernetes.io/part-of=famtasks --all-containers --prefix --tail=50

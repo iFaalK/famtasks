@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collab-service
+  labels: &labels
+    app.kubernetes.io/name: collab-service
+    app.kubernetes.io/component: api
+spec:
+  # One replica, replaced without overlap: WebSocket connections live in the process, and
+  # two consumers on the shared queue would each get only part of the events.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: collab-service
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      containers:
+        - name: app
+          image: famtasks/collab-service:dev
+          env:
+            - name: SERVICE_NAME
+              value: collab-service
+            - name: DB_SCHEMA
+              value: collab
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: famtasks-config
+                  key: COLLAB_SERVICE_DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: famtasks-secrets
+                  key: COLLAB_SERVICE_DB_PASSWORD
+            - name: RABBITMQ_QUEUE
+              value: collab-service.events
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: collab-service
+  labels:
+    app.kubernetes.io/name: collab-service
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    app.kubernetes.io/name: collab-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
