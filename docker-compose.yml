@@ -173,6 +173,7 @@ services:
       DB_USER: ${CALENDAR_SERVICE_DB_USER:-calendar_svc}
       DB_PASSWORD: ${CALENDAR_SERVICE_DB_PASSWORD:?CALENDAR_SERVICE_DB_PASSWORD is not set}
       RABBITMQ_QUEUE: calendar-service.events
+      ICAL_TIMEZONE: ${ICAL_TIMEZONE:-Europe/Kyiv}
 
   analytics-service:
     <<: *python-service

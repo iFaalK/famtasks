@@ -87,3 +87,10 @@ def test_auth_requires_valid_token(client: TestClient) -> None:
 def test_metrics_exposed(client: TestClient) -> None:
     client.get("/api/test/todo")
     assert "http_requests_total" in client.get("/metrics").text
+
+
+def test_ical_token_is_not_logged(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level("INFO", logger="famtasks.access"):
+        client.get("/api/calendar/ical/secret-token.ics")
+    access = [r.getMessage() for r in caplog.records if r.name == "famtasks.access"]
+    assert access == ["GET /api/calendar/ical/*** 404"]
