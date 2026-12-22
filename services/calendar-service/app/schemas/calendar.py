@@ -72,6 +72,11 @@ class CalendarOut(CamelModel):
     deadlines: list[DeadlineOut]
 
 
+class IcalTokenOut(CamelModel):
+    token: str
+    ical_url: str
+
+
 class RangeQuery(CamelModel):
     from_: datetime = Field(alias="from")
     to: datetime

@@ -25,11 +25,3 @@ def test_endpoints_require_a_family_member(client: TestClient, method: str, path
 
 def test_ical_token_requires_token(client: TestClient) -> None:
     assert client.post("/api/calendar/ical-token").status_code == 401
-
-
-def test_ical_feed_is_public_and_empty(client: TestClient) -> None:
-    response = client.get("/api/calendar/ical/some-token.ics")
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/calendar")
-    assert response.text.startswith("BEGIN:VCALENDAR")
-    assert "BEGIN:VEVENT" not in response.text

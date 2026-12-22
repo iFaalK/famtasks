@@ -21,7 +21,7 @@ class InvalidEventError(AppError):
     status_code, code, message = 422, "validation_error", "Invalid event"
 
 
-def _task_visible_to(member: Member) -> ColumnElement[bool]:
+def task_visible_to(member: Member) -> ColumnElement[bool]:
     return (Task.family_id == member.family_id) & or_(
         Task.visibility == "family",
         Task.created_by == member.user_id,
@@ -39,7 +39,7 @@ async def get_range(
     )
     deadlines = await session.scalars(
         select(Task)
-        .where(_task_visible_to(member), Task.due_at >= start, Task.due_at < end)
+        .where(task_visible_to(member), Task.due_at >= start, Task.due_at < end)
         .order_by(Task.due_at, Task.id)
     )
     return list(events), list(deadlines)
@@ -53,7 +53,7 @@ async def _check_links(
 ) -> None:
     if task_id is not None:
         task = await session.scalar(
-            select(Task.id).where(Task.id == task_id, _task_visible_to(member))
+            select(Task.id).where(Task.id == task_id, task_visible_to(member))
         )
         if task is None:
             raise InvalidEventError("Unknown task")
