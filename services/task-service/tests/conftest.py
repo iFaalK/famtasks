@@ -17,6 +17,7 @@ from app.db import get_session
 from app.events.publisher import publisher
 from app.main import app
 from app.models import Base
+from app.services.members import add_member
 from famtasks_common.auth import create_access_token
 from famtasks_common.events import EventEnvelope
 
@@ -47,12 +48,8 @@ def client() -> Iterator[TestClient]:
 
 
 @pytest.fixture
-async def api() -> AsyncIterator[httpx.AsyncClient]:
-    """Client on a fresh schema in the test database.
-
-    httpx runs the app in the test's own event loop, which asyncpg connections require
-    (TestClient would run it in a separate thread and loop).
-    """
+async def sessions() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Sessions on a fresh schema in the test database."""
     engine = create_async_engine(
         TEST_DATABASE_URL,
         poolclass=NullPool,
@@ -62,8 +59,16 @@ async def api() -> AsyncIterator[httpx.AsyncClient]:
         await conn.execute(text(f"DROP SCHEMA IF EXISTS {TEST_SCHEMA} CASCADE"))
         await conn.execute(text(f"CREATE SCHEMA {TEST_SCHEMA}"))
         await conn.run_sync(Base.metadata.create_all)
-    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        yield async_sessionmaker(engine, expire_on_commit=False)
+    finally:
+        await engine.dispose()
 
+
+@pytest.fixture
+async def api(sessions: async_sessionmaker[AsyncSession]) -> AsyncIterator[httpx.AsyncClient]:
+    # httpx runs the app in the test's own event loop, which asyncpg connections require
+    # (TestClient would run it in a separate thread and loop).
     async def override() -> AsyncIterator[AsyncSession]:
         async with sessions() as session:
             yield session
@@ -75,7 +80,14 @@ async def api() -> AsyncIterator[httpx.AsyncClient]:
             yield client
     finally:
         app.dependency_overrides.pop(get_session, None)
-        await engine.dispose()
+
+
+async def join(
+    sessions: async_sessionmaker[AsyncSession], family_id: uuid.UUID, *user_ids: uuid.UUID
+) -> None:
+    async with sessions() as session:
+        for user_id in user_ids:
+            await add_member(session, family_id, user_id)
 
 
 def auth(user_id: uuid.UUID, family_id: uuid.UUID | None, role: str = "member") -> dict[str, str]:
