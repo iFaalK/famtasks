@@ -1,0 +1,39 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: famtasks
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: famtasks
+    includeTemplates: true
+
+resources:
+  - namespace.yaml
+  - ../../infra
+  - postgres.yaml
+  - rabbitmq.yaml
+  - services/user-service.yaml
+  - services/task-service.yaml
+  - services/collab-service.yaml
+  - services/calendar-service.yaml
+  - services/analytics-service.yaml
+  - frontend.yaml
+  - gateway/nginx.yaml
+  - ingress.yaml
+
+configMapGenerator:
+  # Non-secret settings, the same names as in .env. Secrets come from the overlay.
+  - name: famtasks-config
+    envs:
+      - config.env
+  - name: nginx-upstreams
+    files:
+      - gateway/upstreams.conf
+
+# What every Python service shares: init containers, probes, security, common env.
+patches:
+  - path: services/python-service.yaml
+    target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/component=api

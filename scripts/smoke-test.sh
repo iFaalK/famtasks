@@ -65,6 +65,16 @@ until curl -fsS --max-time 3 -o /dev/null "${BASE_URL}/healthz" 2>/dev/null; do
     sleep 2
 done
 
+# A pod that just became ready may not be routable for a moment (in Kubernetes the Service
+# endpoints follow with a delay). A service still not ready fails its checks below.
+echo "Waiting for services..."
+for prefix in "${SERVICE_PREFIXES[@]}"; do
+    until curl -fsS --max-time 3 -o /dev/null "${BASE_URL}${prefix}/ready" 2>/dev/null \
+        || ((SECONDS >= deadline)); do
+        sleep 2
+    done
+done
+
 echo "Gateway"
 expect_status /healthz 200
 if grep -qi '^x-request-id:' "$headers_file"; then

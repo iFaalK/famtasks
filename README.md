@@ -3,10 +3,11 @@
 A family to-do app: members create tasks, assign them to each other and see changes in real time.
 
 Python 3.12 · FastAPI · PostgreSQL 16 · RabbitMQ 3 · React + TypeScript + Vite · NGINX ·
-Prometheus + Grafana · Docker Compose.
+Prometheus + Grafana · Docker Compose · Kubernetes (k3s).
 
-See [docs/architecture.md](docs/architecture.md), [docs/events.md](docs/events.md) and
-[docs/realtime.md](docs/realtime.md).
+See [docs/architecture.md](docs/architecture.md), [docs/events.md](docs/events.md),
+[docs/realtime.md](docs/realtime.md), [docs/calendar.md](docs/calendar.md) and
+[docs/k3s.md](docs/k3s.md) (running on k3s).
 
 ## Quick start
 
@@ -44,7 +45,8 @@ A Google account whose email is already registered is linked to that account.
 ## Commands
 
 `make help` lists everything. Main targets: `up`, `down`, `logs`, `ps`, `build`, `test`, `lint`,
-`fmt`, `migrate`, `new-migration s=<service> m="message"`. Without make, run the same thing
+`fmt`, `migrate`, `new-migration s=<service> m="message"`; `k3s-cluster`, `k3s-images`,
+`k3s-up` ([docs/k3s.md](docs/k3s.md)). Without make, run the same thing
 directly, e.g. `cd services/task-service && uv sync && uv run pytest`.
 
 Pre-commit hooks: `uvx pre-commit install`.
@@ -56,6 +58,7 @@ libs/common/          famtasks_common: settings, logs, errors, auth, db, schemas
 services/<name>/      app/ (api, models, schemas, events), migrations/, tests/
 frontend/             React SPA
 infra/                nginx, postgres init, rabbitmq definitions, prometheus, grafana
+k3s/                  Kustomize manifests for k3s: base and overlays
 scripts/              smoke test, DB isolation check
-docs/                 architecture, events, realtime, ADRs
+docs/                 architecture, events, realtime, calendar, k3s, ADRs
 ```

@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: calendar-service
+  labels: &labels
+    app.kubernetes.io/name: calendar-service
+    app.kubernetes.io/component: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: calendar-service
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      containers:
+        - name: app
+          image: famtasks/calendar-service:dev
+          env:
+            - name: SERVICE_NAME
+              value: calendar-service
+            - name: DB_SCHEMA
+              value: calendar
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: famtasks-config
+                  key: CALENDAR_SERVICE_DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: famtasks-secrets
+                  key: CALENDAR_SERVICE_DB_PASSWORD
+            - name: RABBITMQ_QUEUE
+              value: calendar-service.events
+            - name: ICAL_TIMEZONE
+              valueFrom:
+                configMapKeyRef:
+                  name: famtasks-config
+                  key: ICAL_TIMEZONE
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: calendar-service
+  labels:
+    app.kubernetes.io/name: calendar-service
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    app.kubernetes.io/name: calendar-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

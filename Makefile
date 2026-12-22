@@ -93,3 +93,31 @@ fmt: ## Auto-fix lint issues and format (all, or s=<service>)
 .PHONY: smoke
 smoke: ## Smoke test through the gateway (BASE_URL=http://localhost)
 	./scripts/smoke-test.sh
+
+# Kubernetes: k3s in Docker via k3d, see docs/k3s.md.
+K3S_OVERLAY   ?= k3s/overlays/local
+K3D_CLUSTER   ?= famtasks
+K3S_HTTP_PORT ?= 80
+IMAGE_TAG     ?= dev
+K3S_IMAGES    := $(foreach svc,$(SERVICES) frontend,famtasks/$(svc):$(IMAGE_TAG))
+
+.PHONY: k3s-cluster k3s-images k3s-up k3s-down k3s-delete-cluster
+k3s-cluster: ## Create a local k3s cluster in Docker (k3d), the app on http://localhost
+	k3d cluster create $(K3D_CLUSTER) --port "$(K3S_HTTP_PORT):80@loadbalancer" --wait
+
+k3s-images: env ## Build the images (frontend without mocks) and import them into k3d
+	VITE_USE_MOCKS=false docker compose -f docker-compose.yml build $(SERVICES) frontend
+	k3d image import --cluster $(K3D_CLUSTER) $(K3S_IMAGES)
+
+k3s-up: ## Apply the manifests and wait until everything is ready
+	@test -f $(K3S_OVERLAY)/secrets.env || { cp $(K3S_OVERLAY)/secrets.env.example $(K3S_OVERLAY)/secrets.env; echo "Created $(K3S_OVERLAY)/secrets.env"; }
+	kubectl apply -k $(K3S_OVERLAY)
+	@for workload in statefulset/postgres statefulset/rabbitmq $(addprefix deployment/,$(SERVICES) frontend nginx); do \
+		kubectl -n famtasks rollout status $$workload --timeout=5m; \
+	done
+
+k3s-down: ## Delete the app from the cluster (volumes too)
+	kubectl delete namespace famtasks --ignore-not-found
+
+k3s-delete-cluster: ## Delete the k3d cluster
+	k3d cluster delete $(K3D_CLUSTER)
