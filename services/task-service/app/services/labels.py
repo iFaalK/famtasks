@@ -6,9 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import Member
 from app.models import Label
 from app.schemas.tasks import LabelCreate
+from famtasks_common.auth import Member
 from famtasks_common.errors import ConflictError, NotFoundError
 
 

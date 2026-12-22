@@ -4,7 +4,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import MemberDep
 from app.db import SessionDep
 from app.models import TaskStatus
 from app.schemas.tasks import (
@@ -20,6 +19,7 @@ from app.schemas.tasks import (
 )
 from app.services import labels as label_service
 from app.services import tasks as task_service
+from famtasks_common.auth import MemberDep
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 

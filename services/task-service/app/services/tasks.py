@@ -19,10 +19,10 @@ from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
-from app.api.deps import Member
 from app.events.publisher import publisher
 from app.models import FamilyMember, Label, Task, TaskStatus, TaskVisibility
 from app.schemas.tasks import TaskCreate, TaskQuery, TaskUpdate
+from famtasks_common.auth import Member
 from famtasks_common.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from famtasks_common.events import EventType
 
