@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from typing import Any
 
-from fastapi import WebSocket
+from fastapi import WebSocket, status
 from pydantic.alias_generators import to_camel
 
 logger = logging.getLogger(__name__)
@@ -20,6 +20,30 @@ class Hub:
     # get only part of the events from the shared queue.
     def __init__(self) -> None:
         self._families: dict[uuid.UUID, dict[WebSocket, uuid.UUID]] = defaultdict(dict)
+        # (family, user) -> when the user was removed. An access token issued before that still
+        # names the family until it expires, so it must not open a connection again.
+        self._removed: dict[tuple[uuid.UUID, uuid.UUID], float] = {}
+
+    def is_removed(self, family_id: uuid.UUID, user_id: uuid.UUID, issued_at: float) -> bool:
+        removed_at = self._removed.get((family_id, user_id))
+        return removed_at is not None and issued_at <= removed_at
+
+    async def remove_member(
+        self, family_id: uuid.UUID, user_id: uuid.UUID, removed_at: float
+    ) -> None:
+        self._removed[(family_id, user_id)] = removed_at
+        connections = self._families.get(family_id, {})
+        kicked = [websocket for websocket, uid in connections.items() if uid == user_id]
+        for websocket in kicked:
+            del connections[websocket]
+        if not connections:
+            self._families.pop(family_id, None)
+        await asyncio.gather(
+            *(websocket.close(code=status.WS_1008_POLICY_VIOLATION) for websocket in kicked),
+            return_exceptions=True,
+        )
+        if kicked:
+            await self.send(family_id, "presence", self.online(family_id))
 
     def online(self, family_id: uuid.UUID) -> list[str]:
         return sorted({str(user_id) for user_id in self._families.get(family_id, {}).values()})

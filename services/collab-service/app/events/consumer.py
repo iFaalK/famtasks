@@ -76,9 +76,10 @@ async def member_joined(event: EventEnvelope) -> None:
 
 @consumer.on(EventType.FAMILY_MEMBER_REMOVED)
 async def member_removed(event: EventEnvelope) -> None:
-    _family_id(event)
+    family_id = _family_id(event)
+    user_id = uuid.UUID(event.payload["user_id"])
+    await hub.remove_member(family_id, user_id, event.occurred_at.timestamp())
     async with SessionLocal() as session:
-        user_id = uuid.UUID(event.payload["user_id"])
         await activity.record(session, event, actor_id=user_id, action=activity.REMOVED)
         await session.commit()
     await _broadcast_family_event(event)
