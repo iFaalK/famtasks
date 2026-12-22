@@ -1,4 +1,3 @@
-import math
 import uuid
 from typing import Annotated
 
@@ -13,13 +12,13 @@ from app.schemas.tasks import (
     StatusChange,
     TaskCreate,
     TaskOut,
-    TaskPage,
     TaskQuery,
     TaskUpdate,
 )
 from app.services import labels as label_service
 from app.services import tasks as task_service
 from famtasks_common.auth import MemberDep
+from famtasks_common.schemas import Page
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -44,16 +43,11 @@ async def delete_label(label_id: uuid.UUID, member: MemberDep, session: SessionD
 @router.get("")
 async def list_tasks(
     query: Annotated[TaskQuery, Query()], member: MemberDep, session: SessionDep
-) -> TaskPage:
+) -> Page[TaskOut]:
     """Search: ?q=&status=&priority=&assignee=&label=&dueFrom=&dueTo=&sort=&page=&limit=."""
     tasks, total = await task_service.search_tasks(session, member, query)
-    return TaskPage(
-        items=[TaskOut.model_validate(task) for task in tasks],
-        total=total,
-        page=query.page,
-        limit=query.limit,
-        total_pages=math.ceil(total / query.limit),
-    )
+    items = [TaskOut.model_validate(task) for task in tasks]
+    return Page.of(items, total, query.page, query.limit)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

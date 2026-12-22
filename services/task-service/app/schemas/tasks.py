@@ -104,11 +104,3 @@ class TaskOut(CamelModel):
     created_at: datetime
     updated_at: datetime
     labels: list[LabelOut]
-
-
-class TaskPage(CamelModel):
-    items: list[TaskOut]
-    total: int
-    page: int
-    limit: int
-    total_pages: int

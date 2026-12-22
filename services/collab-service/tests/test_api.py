@@ -22,10 +22,10 @@ def make_token() -> str:
 
 
 @pytest.mark.parametrize(("method", "path"), PROTECTED)
-def test_endpoints_require_token_and_are_stubs(client: TestClient, method: str, path: str) -> None:
+def test_endpoints_require_a_family_member(client: TestClient, method: str, path: str) -> None:
     assert client.request(method, path).status_code == 401
     response = client.request(method, path, headers={"Authorization": f"Bearer {make_token()}"})
-    assert response.status_code == 501
+    assert response.status_code == 403  # a token without a family
 
 
 def test_websocket_rejects_missing_token(client: TestClient) -> None:
