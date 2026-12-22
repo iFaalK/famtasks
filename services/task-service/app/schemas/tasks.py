@@ -5,7 +5,7 @@ from typing import Annotated, Self
 from pydantic import BeforeValidator, Field, StringConstraints, model_validator
 
 from app.models import TaskPriority, TaskStatus, TaskVisibility
-from app.schemas.common import CamelModel
+from famtasks_common.schemas import CamelModel
 
 
 def _blank_to_none(value: object) -> object:

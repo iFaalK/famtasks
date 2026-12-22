@@ -1,8 +1,4 @@
-# Dev overrides, applied automatically by `docker compose up`.
-#   - Python services: source bind-mounted, uvicorn --reload, published on 127.0.0.1:800x
-#   - Infra UIs and ports published on 127.0.0.1 only
-# CI and prod-like runs use `-f docker-compose.yml` and skip this file.
-# Frontend hot reload: run `npm run dev` in frontend/ (Vite proxies /api and /ws to the gateway).
+# Dev only: code bind-mounted with uvicorn --reload; ports published on 127.0.0.1 only.
 
 x-dev-env: &dev-env
   ENVIRONMENT: development

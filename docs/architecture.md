@@ -53,6 +53,10 @@ Every service starts from `create_app()` and gets:
 - JWT auth through `get_current_user` (HS256; verification is behind an interface so RS256 can
   replace it). Public: `/health`, `/ready`, `/metrics`, `/api/users/auth/*`, the iCal feed.
 
+Shared code for the services' own parts: the SQLAlchemy `Base` with the naming convention,
+`CamelModel` for camelCase JSON, the Alembic environment (`run_migrations`) and
+`EventPublisher.from_settings` / `EventConsumer.from_settings`.
+
 ## Data
 
 One PostgreSQL database, one schema and one login role per service. A role owns only its schema,

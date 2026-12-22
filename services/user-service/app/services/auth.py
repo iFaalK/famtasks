@@ -1,5 +1,3 @@
-"""Accounts and tokens. Routes stay thin: they call these functions and set the cookie."""
-
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -76,7 +74,6 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> User
 
 
 async def get_user(session: AsyncSession, user_id: uuid.UUID) -> User:
-    """The user behind a still-valid access token; gone only if the account was deleted."""
     user = await session.get(User, user_id)
     if user is None:
         raise UnauthorizedError("User no longer exists")

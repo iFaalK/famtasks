@@ -1,4 +1,4 @@
-"""Subscriptions of calendar-service. Queue bindings live in infra/rabbitmq/definitions.json."""
+# A new subscription also needs a binding in infra/rabbitmq/definitions.json.
 
 import logging
 
@@ -7,9 +7,7 @@ from famtasks_common.events import EventEnvelope, EventType
 from famtasks_common.messaging import EventConsumer
 
 logger = logging.getLogger(__name__)
-_settings = get_settings()
-
-consumer = EventConsumer(_settings.rabbitmq_url.get_secret_value(), _settings.rabbitmq_queue)
+consumer = EventConsumer.from_settings(get_settings())
 
 SUBSCRIBED_EVENTS = (
     EventType.TASK_CREATED,
@@ -20,7 +18,6 @@ SUBSCRIBED_EVENTS = (
 
 
 async def log_event(event: EventEnvelope) -> None:
-    # Sprint 1: no business logic yet, the event is only acknowledged.
     logger.info("Event received", extra={"event_type": event.type, "event_id": str(event.event_id)})
 
 

@@ -1,6 +1,3 @@
-"""Tasks and family labels. Label routes are declared first so ``/labels`` is not taken
-for a task id."""
-
 import math
 import uuid
 from typing import Annotated
@@ -27,7 +24,7 @@ from app.services import tasks as task_service
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 
-# ---------- labels ----------
+# Label routes go first, so /labels is not taken for a task id.
 @router.get("/labels")
 async def list_labels(member: MemberDep, session: SessionDep) -> list[LabelOut]:
     labels = await label_service.list_labels(session, member)
@@ -44,7 +41,6 @@ async def delete_label(label_id: uuid.UUID, member: MemberDep, session: SessionD
     await label_service.delete_label(session, member, label_id)
 
 
-# ---------- tasks ----------
 @router.get("")
 async def list_tasks(
     query: Annotated[TaskQuery, Query()], member: MemberDep, session: SessionDep

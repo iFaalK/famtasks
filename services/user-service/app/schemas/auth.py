@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import AfterValidator, Field, StringConstraints
 
 from app.models import Role, User
-from app.schemas.common import CamelModel
+from famtasks_common.schemas import CamelModel
 
 
 def _normalize_email(value: str) -> str:

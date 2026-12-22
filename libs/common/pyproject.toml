@@ -1,7 +1,7 @@
 [project]
 name = "famtasks-common"
 version = "0.1.0"
-description = "Shared building blocks for FamTasks services: settings, logging, errors, auth, events, messaging, health"
+description = "Shared building blocks for FamTasks services: settings, logging, errors, auth, db, events, messaging, migrations, health"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",
@@ -9,6 +9,7 @@ dependencies = [
     "pydantic-settings>=2.6",
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30",
+    "alembic>=1.14",
     "aio-pika>=9.5",
     "pyjwt[crypto]>=2.10",
     "prometheus-fastapi-instrumentator>=7.0",

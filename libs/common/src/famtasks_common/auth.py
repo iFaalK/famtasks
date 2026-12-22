@@ -1,10 +1,3 @@
-"""JWT authentication: ``get_current_user`` dependency for HTTP routes and
-``authenticate_token`` for WebSockets (token in the query string).
-
-HS256 today. Verification goes through the ``TokenVerifier`` protocol, so switching to RS256
-means adding a verifier that holds the public key; routes and dependencies stay the same.
-"""
-
 from __future__ import annotations
 
 import uuid
@@ -28,6 +21,7 @@ class CurrentUser:
     claims: dict[str, Any]
 
 
+# HS256 today; switching to RS256 means another verifier with the public key.
 class TokenVerifier(Protocol):
     def verify(self, token: str) -> dict[str, Any]:
         """Return the claims or raise ``jwt.PyJWTError``."""
@@ -35,8 +29,6 @@ class TokenVerifier(Protocol):
 
 
 class SecretTokenVerifier:
-    """HS* verification with a shared secret."""
-
     def __init__(self, secret: str, algorithm: str = "HS256") -> None:
         self._secret = secret
         self._algorithm = algorithm
@@ -54,7 +46,6 @@ def verifier_from_settings(settings: BaseServiceSettings) -> TokenVerifier:
 def create_access_token(
     user_id: uuid.UUID, settings: BaseServiceSettings, **extra_claims: Any
 ) -> str:
-    """Issue an access token (user-service; also handy in tests)."""
     now = datetime.now(UTC)
     claims = {
         **extra_claims,

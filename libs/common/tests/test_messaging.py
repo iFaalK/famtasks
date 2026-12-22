@@ -6,6 +6,7 @@ import pytest
 
 from famtasks_common.events import EventEnvelope, EventType
 from famtasks_common.messaging import EventConsumer, EventPublisher
+from famtasks_common.settings import BaseServiceSettings
 
 
 class FakeMessage:
@@ -97,3 +98,13 @@ async def test_publish_event_only_logs_broker_errors(caplog: pytest.LogCaptureFi
     with caplog.at_level(logging.ERROR):
         await publisher.publish_event(EventType.TASK_DELETED, None, {})  # never connected
     assert "Event not published" in caplog.text
+
+
+def test_from_settings() -> None:
+    settings = BaseServiceSettings(
+        jwt_secret="x" * 32, service_name="task-service", rabbitmq_queue="task-service.events"
+    )
+    assert EventPublisher.from_settings(settings)._producer == "task-service"
+    assert EventConsumer.from_settings(settings)._queue_name == "task-service.events"
+    with pytest.raises(ValueError, match="no RABBITMQ_QUEUE"):
+        EventConsumer.from_settings(settings.model_copy(update={"rabbitmq_queue": None}))

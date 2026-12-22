@@ -19,7 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base
+from famtasks_common.db import Base
 
 
 class TaskStatus(StrEnum):
@@ -37,7 +37,7 @@ class TaskPriority(StrEnum):
 
 class TaskVisibility(StrEnum):
     FAMILY = "family"
-    PRIVATE = "private"  # seen only by the creator and the assignee
+    PRIVATE = "private"
 
 
 def _in(column: str, enum: type[StrEnum]) -> str:

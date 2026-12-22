@@ -31,7 +31,6 @@ async def test_label_rules(api: httpx.AsyncClient) -> None:
     bad_color = {"name": "x", "color": "red"}
     assert (await api.post(LABELS, json=bad_color, headers=ALICE)).status_code == 422
 
-    # Another family sees none of them and cannot delete them.
     other = auth(uuid.uuid4(), uuid.uuid4())
     assert (await api.get(LABELS, headers=other)).json() == []
     assert (await api.delete(f"{LABELS}/{label['id']}", headers=other)).status_code == 404

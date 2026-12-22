@@ -1,9 +1,5 @@
-# FamTasks — base stack (CI, prod-like runs).
-# Dev additions (hot reload, published ports for DB/RabbitMQ/Prometheus/Grafana) are in
-# docker-compose.override.yml, which `docker compose` applies automatically.
-#   CI / prod-like:  docker compose -f docker-compose.yml up -d
-#
-# All images build from the repository root (services copy libs/common).
+# Base stack for CI and prod-like runs: docker compose -f docker-compose.yml up -d
+# Dev additions live in docker-compose.override.yml, applied automatically.
 
 name: famtasks
 
@@ -39,7 +35,6 @@ x-service-env: &service-env
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost}
 
 services:
-  # ======================= Data & messaging =======================
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -120,7 +115,6 @@ services:
     networks: [famtasks]
     logging: *default-logging
 
-  # ======================= Application services =======================
   user-service:
     <<: *python-service
     image: famtasks/user-service:${IMAGE_TAG:-dev}
@@ -205,19 +199,15 @@ services:
     networks: [famtasks]
     logging: *default-logging
 
-  # ======================= Gateway =======================
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-80}:80"
-      # - "443:443"                       # prod HTTPS, see infra/nginx/conf.d/famtasks.conf
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
       - ./infra/nginx/snippets:/etc/nginx/snippets:ro
-      # - /etc/letsencrypt:/etc/letsencrypt:ro
-      # - certbot-webroot:/var/www/certbot:ro
     depends_on:
       user-service:
         condition: service_healthy
@@ -240,7 +230,6 @@ services:
     networks: [famtasks]
     logging: *default-logging
 
-  # ======================= Observability =======================
   postgres-exporter:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
     restart: unless-stopped

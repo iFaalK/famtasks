@@ -1,14 +1,6 @@
 #!/usr/bin/env bash
-# Verifies the per-service Postgres isolation set up by infra/postgres/init/01-init-schemas.sh:
-# each service role has search_path pinned to its own schema, can create objects there,
-# and has neither USAGE nor CREATE on any other service schema or on "public".
-#
-#   ./scripts/check-db-isolation.sh
-#   COMPOSE="docker compose -f docker-compose.yml" ./scripts/check-db-isolation.sh
-#
-# Runs psql inside the postgres container over the unix socket, so it needs a running stack
-# but no published ports. Role and database names come from env, then .env, then defaults.
-# Nothing is left behind: the write probe runs in a rolled-back transaction.
+# Checks that each service role reaches only its own schema (see infra/postgres/init).
+# Needs a running stack: psql runs inside the postgres container over the unix socket.
 
 set -euo pipefail
 

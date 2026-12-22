@@ -1,4 +1,4 @@
-"""Subscriptions of task-service. Queue bindings live in infra/rabbitmq/definitions.json."""
+# A new subscription also needs a binding in infra/rabbitmq/definitions.json.
 
 import uuid
 
@@ -8,9 +8,7 @@ from app.services import members
 from famtasks_common.events import EventEnvelope, EventType
 from famtasks_common.messaging import EventConsumer
 
-_settings = get_settings()
-
-consumer = EventConsumer(_settings.rabbitmq_url.get_secret_value(), _settings.rabbitmq_queue)
+consumer = EventConsumer.from_settings(get_settings())
 
 
 def _membership(event: EventEnvelope) -> tuple[uuid.UUID, uuid.UUID]:

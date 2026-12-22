@@ -1,5 +1,3 @@
-"""Public auth endpoints. The refresh token travels in an httpOnly cookie."""
-
 import hmac
 import logging
 from typing import Annotated

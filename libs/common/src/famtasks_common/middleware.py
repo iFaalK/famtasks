@@ -1,7 +1,5 @@
-"""Request id middleware: takes X-Request-ID from nginx (or generates one), puts it into the
-log context and the response, and writes one access log line per request (uvicorn runs with
---no-access-log). Pure ASGI, so it also works for WebSockets.
-"""
+# Pure ASGI, so it also covers WebSockets. Writes the access log: uvicorn runs with
+# --no-access-log.
 
 from __future__ import annotations
 

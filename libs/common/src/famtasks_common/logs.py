@@ -1,10 +1,3 @@
-"""JSON logs with request id.
-
-One JSON object per line on stdout. The request id comes from a context variable set by
-``RequestContextMiddleware`` (HTTP) and by the event consumer (``x-request-id`` header).
-Fields passed via ``extra={...}`` are added to the object.
-"""
-
 from __future__ import annotations
 
 import json
@@ -14,6 +7,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
+# Set by RequestContextMiddleware and, from the x-request-id header, by the event consumer.
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 # Attributes every LogRecord has; anything else on a record came from `extra=`.
@@ -46,7 +40,7 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure_logging(service_name: str, level: str = "INFO") -> None:
-    """One JSON handler on the root logger; uvicorn loggers propagate to it."""
+    # One handler on the root logger; uvicorn loggers propagate to it.
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter(service_name))
     root = logging.getLogger()
