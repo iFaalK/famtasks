@@ -51,7 +51,7 @@ Pre-commit hooks: `uvx pre-commit install`.
 ## Layout
 
 ```
-libs/common/          famtasks_common: settings, logs, errors, auth, events, messaging, health, create_app
+libs/common/          famtasks_common: settings, logs, errors, auth, db, schemas, events, messaging, migrations, health, create_app
 services/<name>/      app/ (api, models, schemas, events), migrations/, tests/
 frontend/             React SPA
 infra/                nginx, postgres init, rabbitmq definitions, prometheus, grafana

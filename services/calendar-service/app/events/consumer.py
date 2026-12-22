@@ -7,9 +7,7 @@ from famtasks_common.events import EventEnvelope, EventType
 from famtasks_common.messaging import EventConsumer
 
 logger = logging.getLogger(__name__)
-_settings = get_settings()
-
-consumer = EventConsumer(_settings.rabbitmq_url.get_secret_value(), _settings.rabbitmq_queue)
+consumer = EventConsumer.from_settings(get_settings())
 
 SUBSCRIBED_EVENTS = (
     EventType.TASK_CREATED,

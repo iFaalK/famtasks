@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import StringConstraints
 
 from app.models import Family, Role
-from app.schemas.common import CamelModel
+from famtasks_common.schemas import CamelModel
 
 FamilyName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 

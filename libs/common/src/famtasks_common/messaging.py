@@ -16,7 +16,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import aio_pika
 from aio_pika.abc import (
@@ -30,6 +30,9 @@ from pydantic import ValidationError
 from famtasks_common.events import EventEnvelope
 from famtasks_common.logs import request_id_var
 
+if TYPE_CHECKING:
+    from famtasks_common.settings import BaseServiceSettings
+
 logger = logging.getLogger(__name__)
 
 EventHandler = Callable[[EventEnvelope], Awaitable[None]]
@@ -42,6 +45,14 @@ class EventPublisher:
         self._producer = producer
         self._connection: AbstractRobustConnection | None = None
         self._exchange: AbstractExchange | None = None
+
+    @classmethod
+    def from_settings(cls, settings: BaseServiceSettings) -> EventPublisher:
+        return cls(
+            settings.rabbitmq_url.get_secret_value(),
+            settings.rabbitmq_exchange,
+            producer=settings.service_name,
+        )
 
     @property
     def is_connected(self) -> bool:
@@ -106,6 +117,12 @@ class EventConsumer:
         self._connection: AbstractRobustConnection | None = None
         self._queue: AbstractQueue | None = None
         self._consumer_tag: str | None = None
+
+    @classmethod
+    def from_settings(cls, settings: BaseServiceSettings) -> EventConsumer:
+        if not settings.rabbitmq_queue:
+            raise ValueError(f"{settings.service_name} has no RABBITMQ_QUEUE to consume from")
+        return cls(settings.rabbitmq_url.get_secret_value(), settings.rabbitmq_queue)
 
     @property
     def is_connected(self) -> bool:
