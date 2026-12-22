@@ -94,3 +94,20 @@ async def test_author_or_admin_deletes(api: httpx.AsyncClient) -> None:
     assert (await api.delete(f"{COMMENTS}/{second['id']}", headers=ADMIN)).status_code == 204
     response = await api.get(COMMENTS, params={"taskId": str(TASK_ID)}, headers=ALICE)
     assert response.json() == []
+
+
+async def test_changes_are_sent_to_who_sees_the_task(
+    api: httpx.AsyncClient, sent: list[tuple[str, dict, set | None]]
+) -> None:
+    first = await comment(api)
+    url = f"{COMMENTS}/{first['id']}"
+    await api.patch(url, json={"body": "Done"}, headers=ALICE)
+    await api.delete(url, headers=ALICE)
+    private = {"taskId": str(PRIVATE_ID), "body": "secret"}
+    await api.post(COMMENTS, json=private, headers=ALICE)
+
+    [(added, data, only), (updated, edited, _), (deleted, gone, _), (_, _, private_only)] = sent
+    assert (added, data, only) == ("comment.added", first, None)
+    assert (updated, edited["body"]) == ("comment.updated", "Done")
+    assert (deleted, gone) == ("comment.deleted", {"id": first["id"], "taskId": str(TASK_ID)})
+    assert private_only == {ALICE_ID}  # the creator; the private task has no assignee

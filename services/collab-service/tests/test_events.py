@@ -154,3 +154,24 @@ async def test_role_change_and_removal(sessions: async_sessionmaker[AsyncSession
 
     actions = [(entry.actor_name, entry.action) for entry in await feed(sessions)]
     assert actions[1:] == [("Bob", "тепер адміністратор"), ("Bob", "більше не в сім'ї")]
+
+
+async def test_events_are_sent_to_the_family(sent: list[tuple[str, dict, set | None]]) -> None:
+    await joined(BOB_ID, "Bob")
+    await consumer.task_event(event(EventType.TASK_CREATED, task()))
+    private = task(visibility="private", assignee_id=str(BOB_ID), version=2, changes=["visibility"])
+    await consumer.task_event(event(EventType.TASK_UPDATED, private))
+
+    [(joined_type, member, _), (created, data, everyone), (updated, _, only)] = sent
+    assert (joined_type, member["userId"], member["displayName"]) == (
+        "family.member_joined",
+        str(BOB_ID),
+        "Bob",
+    )
+    assert (created, data["taskId"], data["actorId"], everyone) == (
+        "task.created",
+        str(TASK_ID),
+        str(ALICE_ID),
+        None,
+    )
+    assert (updated, only) == ("task.updated", {ALICE_ID, BOB_ID})

@@ -4,6 +4,7 @@ import uuid
 
 from app.config import get_settings
 from app.db import SessionLocal
+from app.realtime import camel, hub
 from app.services import activity, sync
 from famtasks_common.events import EventEnvelope, EventType
 from famtasks_common.messaging import EventConsumer
@@ -26,15 +27,28 @@ def _family_id(event: EventEnvelope) -> uuid.UUID:
 
 async def task_event(event: EventEnvelope) -> None:
     payload = event.payload
+    family_id = _family_id(event)
     async with SessionLocal() as session:
         if event.type == EventType.TASK_DELETED:
             await sync.delete_task(session, uuid.UUID(payload["task_id"]))
         else:
-            await sync.save_task(session, _family_id(event), payload)
+            await sync.save_task(session, family_id, payload)
         # actor_id is null when task-service changed the task itself: nothing to show.
         if payload["actor_id"]:
             await activity.record_task_event(session, event)
         await session.commit()
+    only = activity.private_to(
+        payload["visibility"], _uuid(payload["created_by"]), _uuid(payload["assignee_id"])
+    )
+    await hub.send(family_id, event.type, camel(payload), only=only)
+
+
+def _uuid(value: str | None) -> uuid.UUID | None:
+    return uuid.UUID(value) if value else None
+
+
+async def _broadcast_family_event(event: EventEnvelope) -> None:
+    await hub.send(_family_id(event), event.type, camel(event.payload))
 
 
 for _event_type in TASK_EVENTS:
@@ -49,6 +63,7 @@ async def member_joined(event: EventEnvelope) -> None:
         await sync.save_user(session, user_id, event.payload["display_name"])
         await activity.record(session, event, actor_id=user_id, action=activity.JOINED)
         await session.commit()
+    await _broadcast_family_event(event)
 
 
 @consumer.on(EventType.FAMILY_MEMBER_REMOVED)
@@ -58,6 +73,7 @@ async def member_removed(event: EventEnvelope) -> None:
         user_id = uuid.UUID(event.payload["user_id"])
         await activity.record(session, event, actor_id=user_id, action=activity.REMOVED)
         await session.commit()
+    await _broadcast_family_event(event)
 
 
 @consumer.on(EventType.FAMILY_MEMBER_ROLE_CHANGED)
@@ -69,3 +85,4 @@ async def member_role_changed(event: EventEnvelope) -> None:
         user_id = uuid.UUID(event.payload["user_id"])
         await activity.record(session, event, actor_id=user_id, action=action)
         await session.commit()
+    await _broadcast_family_event(event)

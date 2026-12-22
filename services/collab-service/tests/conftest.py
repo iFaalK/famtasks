@@ -17,6 +17,7 @@ from app.db import get_session
 from app.events.publisher import publisher
 from app.main import app
 from app.models import Base
+from app.realtime import hub
 from famtasks_common.auth import create_access_token
 from famtasks_common.events import EventEnvelope
 
@@ -38,6 +39,18 @@ def events(monkeypatch: pytest.MonkeyPatch) -> list[EventEnvelope]:
 
     monkeypatch.setattr(publisher, "publish", publish)
     return published
+
+
+@pytest.fixture
+def sent(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict, set | None]]:
+    """WebSocket messages sent through the hub: (type, data, only)."""
+    messages: list[tuple[str, dict, set | None]] = []
+
+    async def send(_family_id: uuid.UUID, message_type: str, data: dict, *, only=None) -> None:
+        messages.append((message_type, data, set(only) if only is not None else None))
+
+    monkeypatch.setattr(hub, "send", send)
+    return messages
 
 
 @pytest.fixture

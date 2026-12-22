@@ -1,5 +1,6 @@
 # Protocol agreed with the frontend: JSON {"type", "data"}; the server pings every
 # PING_INTERVAL and closes the connection if no pong came back before the next ping.
+# Every connect and disconnect sends the family {"type": "presence", "data": [user ids]}.
 
 import asyncio
 import json
@@ -7,8 +8,9 @@ import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
-from famtasks_common.auth import authenticate_token
-from famtasks_common.errors import UnauthorizedError
+from app.realtime import hub
+from famtasks_common.auth import authenticate_token, member_from_user
+from famtasks_common.errors import ForbiddenError, UnauthorizedError
 
 PING_INTERVAL = 25.0
 
@@ -20,19 +22,24 @@ router = APIRouter(tags=["realtime"])
 async def realtime(websocket: WebSocket, token: str = "") -> None:
     try:
         user = authenticate_token(token, websocket.app.state.token_verifier)
-    except UnauthorizedError:
+        member = member_from_user(user)
+    except (UnauthorizedError, ForbiddenError):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
     await websocket.accept()
-    logger.info("WebSocket connected", extra={"user_id": str(user.id)})
+    log_extra = {"user_id": str(member.user_id), "family_id": str(member.family_id)}
+    logger.info("WebSocket connected", extra=log_extra)
+    await hub.connect(member.family_id, member.user_id, websocket)
     try:
         while await _ping_and_wait_for_pong(websocket):
             pass
         await websocket.close(code=status.WS_1001_GOING_AWAY)
     except WebSocketDisconnect:
         pass
-    logger.info("WebSocket disconnected", extra={"user_id": str(user.id)})
+    finally:
+        await hub.disconnect(member.family_id, websocket)
+    logger.info("WebSocket disconnected", extra=log_extra)
 
 
 async def _ping_and_wait_for_pong(websocket: WebSocket) -> bool:

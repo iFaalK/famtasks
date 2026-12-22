@@ -34,7 +34,10 @@ def test_websocket_rejects_missing_token(client: TestClient) -> None:
     assert exc.value.code == 1008
 
 
-def test_websocket_pings_authenticated_client(client: TestClient) -> None:
-    with client.websocket_connect(f"/ws?token={make_token()}") as ws:
-        assert ws.receive_json() == {"type": "ping", "data": None}
-        ws.send_json({"type": "pong"})
+def test_websocket_rejects_user_without_family(client: TestClient) -> None:
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(f"/ws?token={make_token()}"),
+    ):
+        pass
+    assert exc.value.code == 1008

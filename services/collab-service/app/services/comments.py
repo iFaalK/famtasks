@@ -3,12 +3,14 @@ the author or a family admin deletes. A task the caller cannot see answers 404."
 
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.events.publisher import publisher
 from app.models import Comment, Task, User
+from app.realtime import hub
 from app.schemas.collab import CommentCreate, CommentOut
 from app.services import activity
 from famtasks_common.auth import Member
@@ -31,13 +33,27 @@ async def _visible_task(session: AsyncSession, member: Member, task_id: uuid.UUI
     return task
 
 
-async def _visible_comment(session: AsyncSession, member: Member, comment_id: uuid.UUID) -> Comment:
-    comment = await session.scalar(
-        select(Comment).join(Task).where(Comment.id == comment_id, visible_to(member))
-    )
-    if comment is None:
+async def _visible_comment(
+    session: AsyncSession, member: Member, comment_id: uuid.UUID
+) -> tuple[Comment, Task]:
+    row = (
+        await session.execute(
+            select(Comment, Task).join(Task).where(Comment.id == comment_id, visible_to(member))
+        )
+    ).first()
+    if row is None:
         raise NotFoundError("Comment not found")
-    return comment
+    comment, task = row
+    return comment, task
+
+
+async def _broadcast(message_type: str, task: Task, data: dict[str, Any]) -> None:
+    only = activity.private_to(task.visibility, task.created_by, task.assignee_id)
+    await hub.send(task.family_id, message_type, data, only=only)
+
+
+def _json(comment: CommentOut) -> dict[str, Any]:
+    return comment.model_dump(mode="json", by_alias=True)
 
 
 async def _out(session: AsyncSession, comment: Comment) -> CommentOut:
@@ -75,24 +91,29 @@ async def create_comment(session: AsyncSession, member: Member, data: CommentCre
         comment.family_id,
         {"comment_id": comment.id, "task_id": task.id, "author_id": comment.author_id},
     )
-    return await _out(session, comment)
+    out = await _out(session, comment)
+    await _broadcast("comment.added", task, _json(out))
+    return out
 
 
 async def update_comment(
     session: AsyncSession, member: Member, comment_id: uuid.UUID, body: str
 ) -> CommentOut:
-    comment = await _visible_comment(session, member, comment_id)
+    comment, task = await _visible_comment(session, member, comment_id)
     if comment.author_id != member.user_id:
         raise ForbiddenError("Only the author can edit a comment")
     comment.body = body
     comment.edited_at = datetime.now(UTC)
     await session.commit()
-    return await _out(session, comment)
+    out = await _out(session, comment)
+    await _broadcast("comment.updated", task, _json(out))
+    return out
 
 
 async def delete_comment(session: AsyncSession, member: Member, comment_id: uuid.UUID) -> None:
-    comment = await _visible_comment(session, member, comment_id)
+    comment, task = await _visible_comment(session, member, comment_id)
     if not (member.is_admin or comment.author_id == member.user_id):
         raise ForbiddenError("Only the author or an admin can delete a comment")
     await session.delete(comment)
     await session.commit()
+    await _broadcast("comment.deleted", task, {"id": str(comment.id), "taskId": str(task.id)})
