@@ -12,6 +12,7 @@ from app.events.publisher import publisher
 from app.models import RefreshToken, User
 from app.schemas.auth import RegisterRequest
 from app.security import DUMMY_PASSWORD_HASH, hash_password, hash_token, new_token, verify_password
+from app.services.google import GoogleIdentity
 from famtasks_common.auth import create_access_token
 from famtasks_common.errors import ConflictError, UnauthorizedError
 from famtasks_common.events import EventType
@@ -32,9 +33,37 @@ async def register(session: AsyncSession, data: RegisterRequest) -> User:
         await session.rollback()
         raise ConflictError("Email is already registered") from exc
     await session.refresh(user)
+    await _publish_registered(user)
+    return user
+
+
+async def _publish_registered(user: User) -> None:
     await publisher.publish_event(
         EventType.USER_REGISTERED, None, {"user_id": user.id, "display_name": user.display_name}
     )
+
+
+async def google_user(session: AsyncSession, identity: GoogleIdentity) -> User:
+    user = await session.scalar(select(User).where(User.google_sub == identity.sub))
+    if user is not None:
+        return user
+
+    # Google has verified the email, so an account registered with it is linked, not duplicated.
+    user = await session.scalar(select(User).where(User.email == identity.email))
+    if user is not None:
+        user.google_sub = identity.sub
+        await session.commit()
+        return user
+
+    user = User(email=identity.email, display_name=identity.name, google_sub=identity.sub)
+    session.add(user)
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise ConflictError("Account is being created by another request") from exc
+    await session.refresh(user)
+    await _publish_registered(user)
     return user
 
 
