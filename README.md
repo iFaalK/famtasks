@@ -5,7 +5,8 @@ A family to-do app: members create tasks, assign them to each other and see chan
 Python 3.12 · FastAPI · PostgreSQL 16 · RabbitMQ 3 · React + TypeScript + Vite · NGINX ·
 Prometheus + Grafana · Docker Compose.
 
-See [docs/architecture.md](docs/architecture.md) and [docs/events.md](docs/events.md).
+See [docs/architecture.md](docs/architecture.md), [docs/events.md](docs/events.md) and
+[docs/realtime.md](docs/realtime.md).
 
 ## Quick start
 
@@ -56,5 +57,5 @@ services/<name>/      app/ (api, models, schemas, events), migrations/, tests/
 frontend/             React SPA
 infra/                nginx, postgres init, rabbitmq definitions, prometheus, grafana
 scripts/              smoke test, DB isolation check
-docs/                 architecture, events, ADRs
+docs/                 architecture, events, realtime, ADRs
 ```
