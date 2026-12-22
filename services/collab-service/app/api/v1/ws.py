@@ -7,6 +7,7 @@ import json
 import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
+from starlette.websockets import WebSocketDisconnected
 
 from app.realtime import hub
 from famtasks_common.auth import authenticate_token, member_from_user
@@ -26,6 +27,9 @@ async def realtime(websocket: WebSocket, token: str = "") -> None:
     except (UnauthorizedError, ForbiddenError):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
+    if hub.is_removed(member.family_id, member.user_id, user.claims.get("iat", 0)):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
 
     await websocket.accept()
     log_extra = {"user_id": str(member.user_id), "family_id": str(member.family_id)}
@@ -35,7 +39,8 @@ async def realtime(websocket: WebSocket, token: str = "") -> None:
         while await _ping_and_wait_for_pong(websocket):
             pass
         await websocket.close(code=status.WS_1001_GOING_AWAY)
-    except WebSocketDisconnect:
+    # WebSocketDisconnected: the hub closed the socket (the user was removed from the family).
+    except (WebSocketDisconnect, WebSocketDisconnected):
         pass
     finally:
         await hub.disconnect(member.family_id, websocket)

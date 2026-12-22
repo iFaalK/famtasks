@@ -195,7 +195,7 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       args:
-        VITE_USE_MOCKS: ${VITE_USE_MOCKS:-true}
+        VITE_USE_MOCKS: ${VITE_USE_MOCKS:-false}
     restart: unless-stopped
     networks: [famtasks]
     logging: *default-logging

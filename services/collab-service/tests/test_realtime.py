@@ -1,8 +1,13 @@
+import asyncio
+import time
 import uuid
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
+from app import realtime
 from app.config import get_settings
 from app.realtime import Hub
 from famtasks_common.auth import create_access_token
@@ -15,11 +20,15 @@ class FakeSocket:
     def __init__(self, broken: bool = False) -> None:
         self.messages: list[dict[str, Any]] = []
         self.broken = broken
+        self.close_code: int | None = None
 
     async def send_json(self, message: dict[str, Any]) -> None:
         if self.broken:
             raise RuntimeError("connection closed")
         self.messages.append(message)
+
+    async def close(self, code: int) -> None:
+        self.close_code = code
 
 
 async def test_presence_on_connect_and_disconnect() -> None:
@@ -58,6 +67,25 @@ async def test_broken_connection_does_not_stop_the_others() -> None:
     assert alice.messages[-1]["type"] == "task.created"
 
 
+async def test_removed_member_is_disconnected() -> None:
+    hub, alice, bob, bob_other_tab = Hub(), FakeSocket(), FakeSocket(), FakeSocket()
+    for user_id, socket in ((ALICE_ID, alice), (BOB_ID, bob), (BOB_ID, bob_other_tab)):
+        await hub.connect(FAMILY, user_id, socket)  # type: ignore[arg-type]
+    alice.messages.clear()
+
+    await hub.remove_member(FAMILY, BOB_ID, removed_at=100.0)
+
+    assert bob.close_code == bob_other_tab.close_code == 1008
+    assert alice.close_code is None
+    assert alice.messages == [{"type": "presence", "data": [str(ALICE_ID)]}]
+    await hub.send(FAMILY, "task.created", {})
+    assert bob.messages[-1]["type"] == "presence"
+    # A token issued before the removal still names the family; a later one is a new membership.
+    assert hub.is_removed(FAMILY, BOB_ID, issued_at=100.0)
+    assert not hub.is_removed(FAMILY, BOB_ID, issued_at=101.0)
+    assert not hub.is_removed(uuid.uuid4(), BOB_ID, issued_at=100.0)
+
+
 def token(user_id: uuid.UUID) -> str:
     return create_access_token(user_id, get_settings(), familyId=str(FAMILY), role="member")
 
@@ -69,3 +97,18 @@ def test_websocket_presence_and_ping(client: TestClient) -> None:
         assert alice.receive_json() == {"type": "presence", "data": [str(ALICE_ID)]}
         assert alice.receive_json() == {"type": "ping", "data": None}
         alice.send_json({"type": "pong"})
+
+
+def test_websocket_rejects_a_token_issued_before_removal(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(realtime.hub, "_removed", {})
+    old_token = token(BOB_ID)
+    asyncio.run(realtime.hub.remove_member(FAMILY, BOB_ID, removed_at=time.time() + 1))
+
+    with (
+        pytest.raises(WebSocketDisconnect) as closed,
+        client.websocket_connect(f"/ws?token={old_token}") as bob,
+    ):
+        bob.receive_json()
+    assert closed.value.code == 1008

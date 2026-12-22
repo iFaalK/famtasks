@@ -10,6 +10,12 @@ cannot set headers on a WebSocket; nginx logs `$uri` without the query, so it do
 the logs. A missing or invalid token, or a user without a family, closes the socket with code
 1008.
 
+The token is checked once, on connect. When a member is removed from the family
+(`family.member_removed`), collab-service closes their connections with 1008 and refuses tokens
+issued before the removal: they still carry the family until they expire. This list lives in the
+process, like the connections, so a restart forgets it; the tokens it guards expire within
+`JWT_TTL_SECONDS` anyway.
+
 ## Messages
 
 Every message is JSON `{"type": "...", "data": ...}`, field names in camelCase.
