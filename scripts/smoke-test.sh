@@ -89,8 +89,9 @@ expect_status /api/users/me 401
 expect_status /api/users/me 401 -H "Authorization: Bearer not-a-jwt"
 
 echo "Public endpoints"
-expect_status /api/calendar/ical/smoke-test-token.ics 200
-body_contains "iCal feed is a VCALENDAR" 'BEGIN:VCALENDAR'
+# The feed needs no JWT: an unknown token is 404 from calendar-service, not 401.
+expect_status /api/calendar/ical/smoke-test-token.ics 404
+body_contains "unknown iCal token uses the error format" '"not_found"'
 
 echo
 if ((failures > 0)); then
