@@ -16,13 +16,14 @@ spec:
           type: RuntimeDefault
       initContainers:
         # The entrypoint runs migrations: without this the pod would crash-loop until Postgres
-        # has finished its init scripts (it accepts TCP only after that).
+        # has finished its init scripts (it accepts TCP only after that). -U is required: uid
+        # 10001 has no passwd entry, and without a user name pg_isready gives up before trying.
         - name: wait-for-postgres
           image: postgres:16-alpine
           command:
             - sh
             - -c
-            - until pg_isready -h "$DB_HOST" -p "$DB_PORT" -q; do echo "waiting for postgres"; sleep 2; done
+            - until pg_isready -h "$DB_HOST" -p "$DB_PORT" -U "$POSTGRES_USER"; do sleep 2; done
           envFrom:
             - configMapRef:
                 name: famtasks-config
