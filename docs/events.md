@@ -35,8 +35,8 @@ The AMQP message also carries `message_id = event_id`, `type`, `app_id = produce
 |---|---|---|
 | `user.registered` | user-service | — |
 | `family.created` | user-service | collab, analytics |
-| `family.member_joined` | user-service | task, collab, analytics |
-| `family.member_removed` | user-service | task, collab, analytics |
+| `family.member_joined` | user-service | task, collab, calendar, analytics |
+| `family.member_removed` | user-service | task, collab, calendar, analytics |
 | `family.member_role_changed` | user-service | collab, analytics |
 | `task.created` | task-service | collab, calendar, analytics |
 | `task.updated` | task-service | collab, calendar, analytics |

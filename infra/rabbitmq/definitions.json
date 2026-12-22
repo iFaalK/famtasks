@@ -35,6 +35,8 @@
     { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.updated", "arguments": {} },
     { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.status_changed", "arguments": {} },
     { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "task.deleted", "arguments": {} },
+    { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "family.member_joined", "arguments": {} },
+    { "source": "famtasks.events", "vhost": "/", "destination": "calendar-service.events",  "destination_type": "queue", "routing_key": "family.member_removed", "arguments": {} },
 
     { "source": "famtasks.events", "vhost": "/", "destination": "analytics-service.events", "destination_type": "queue", "routing_key": "task.*",   "arguments": {} },
     { "source": "famtasks.events", "vhost": "/", "destination": "analytics-service.events", "destination_type": "queue", "routing_key": "family.*", "arguments": {} },
