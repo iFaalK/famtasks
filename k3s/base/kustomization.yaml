@@ -21,6 +21,9 @@ resources:
   - frontend.yaml
   - gateway/nginx.yaml
   - ingress.yaml
+  - monitoring/prometheus.yaml
+  - monitoring/grafana.yaml
+  - monitoring/exporters.yaml
 
 configMapGenerator:
   # Non-secret settings, the same names as in .env. Secrets come from the overlay.

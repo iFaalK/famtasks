@@ -1,0 +1,9 @@
+# Traefik middleware (its CRD comes with k3s), attached to the Ingress by annotation.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true

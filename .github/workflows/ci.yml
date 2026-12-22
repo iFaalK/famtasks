@@ -85,6 +85,9 @@ jobs:
       - name: iCal token from the smoke test is not in the logs
         run: "! $COMPOSE logs --no-color | grep smoke-test-token"
       - run: ./scripts/check-db-isolation.sh
+      - run: bash scripts/check-prometheus-targets.sh
+        env:
+          PROMETHEUS_GET: ${{ env.COMPOSE }} exec -T prometheus wget -qO-
       - name: Logs on failure
         if: failure()
         run: $COMPOSE ps -a && $COMPOSE logs --no-color --tail=200
@@ -114,6 +117,14 @@ jobs:
       - run: ./scripts/smoke-test.sh
       - name: iCal token from the smoke test is not in the logs
         run: "! kubectl -n famtasks logs -l app.kubernetes.io/part-of=famtasks --all-containers --tail=-1 | grep smoke-test-token"
+      - run: bash scripts/check-prometheus-targets.sh
+        env:
+          PROMETHEUS_GET: kubectl -n famtasks exec statefulset/prometheus -- wget -qO-
+      # The prod overlay needs a domain and cert-manager, so it is only built here.
+      - name: Prod overlay builds
+        run: |
+          cp k3s/overlays/prod/secrets.env.example k3s/overlays/prod/secrets.env
+          kubectl kustomize k3s/overlays/prod > /dev/null
       - name: Cluster state on failure
         if: failure()
         run: |

@@ -101,7 +101,7 @@ K3S_HTTP_PORT ?= 80
 IMAGE_TAG     ?= dev
 K3S_IMAGES    := $(foreach svc,$(SERVICES) frontend,famtasks/$(svc):$(IMAGE_TAG))
 
-.PHONY: k3s-cluster k3s-images k3s-up k3s-down k3s-delete-cluster
+.PHONY: k3s-cluster k3s-images k3s-up k3s-grafana k3s-prometheus k3s-down k3s-delete-cluster
 k3s-cluster: ## Create a local k3s cluster in Docker (k3d), the app on http://localhost
 	k3d cluster create $(K3D_CLUSTER) --port "$(K3S_HTTP_PORT):80@loadbalancer" --wait
 
@@ -110,11 +110,23 @@ k3s-images: env ## Build the images (frontend without mocks) and import them int
 	k3d image import --cluster $(K3D_CLUSTER) $(K3S_IMAGES)
 
 k3s-up: ## Apply the manifests and wait until everything is ready
-	@test -f $(K3S_OVERLAY)/secrets.env || { cp $(K3S_OVERLAY)/secrets.env.example $(K3S_OVERLAY)/secrets.env; echo "Created $(K3S_OVERLAY)/secrets.env"; }
+	@# Dev values are fine only locally: any other overlay needs its secrets.env written by hand.
+	@test -f $(K3S_OVERLAY)/secrets.env || { \
+		test "$(K3S_OVERLAY)" = k3s/overlays/local || { echo "$(K3S_OVERLAY)/secrets.env is missing"; exit 1; }; \
+		cp $(K3S_OVERLAY)/secrets.env.example $(K3S_OVERLAY)/secrets.env; \
+		echo "Created $(K3S_OVERLAY)/secrets.env"; \
+	}
 	kubectl apply -k $(K3S_OVERLAY)
-	@for workload in statefulset/postgres statefulset/rabbitmq $(addprefix deployment/,$(SERVICES) frontend nginx); do \
+	@for workload in $(addprefix statefulset/,postgres rabbitmq prometheus) \
+		$(addprefix deployment/,$(SERVICES) frontend nginx grafana postgres-exporter nginx-exporter); do \
 		kubectl -n famtasks rollout status $$workload --timeout=5m; \
 	done
+
+k3s-grafana: ## Open Grafana from the cluster on http://localhost:3000
+	kubectl -n famtasks port-forward service/grafana 3000:3000
+
+k3s-prometheus: ## Open Prometheus from the cluster on http://localhost:9090
+	kubectl -n famtasks port-forward service/prometheus 9090:9090
 
 k3s-down: ## Delete the app from the cluster (volumes too)
 	kubectl delete namespace famtasks --ignore-not-found

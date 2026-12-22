@@ -1,19 +1,21 @@
 # k3s
 
-The same stack as `docker-compose.yml`, as Kustomize manifests for k3s (a lightweight
-Kubernetes distribution). Monitoring (Prometheus,
-Grafana) stays in Compose for now.
+The same stack as `docker-compose.yml`, monitoring included, as Kustomize manifests for k3s (a
+lightweight Kubernetes distribution).
 
 ## Layout
 
 ```
-infra/kustomization.yaml     ConfigMaps from infra/ files: nginx, Postgres init, RabbitMQ config and definitions
+infra/kustomization.yaml     ConfigMaps from infra/ files: nginx, Postgres init, RabbitMQ, Prometheus, Grafana
 k3s/base/                    namespace famtasks, workloads, services, Ingress
   config.env                 non-secret settings (the names of .env)
   services/<name>.yaml       Deployment + Service of a Python service: image and its own env
   services/python-service.yaml   what all of them share, applied as a patch: init containers, probes, security, common env
   gateway/                   nginx Deployment and the cluster's upstreams.conf
+  monitoring/                Prometheus, Grafana, Postgres and nginx exporters
 k3s/overlays/local/          local cluster: secrets from secrets.env (gitignored), images famtasks/*:dev
+k3s/overlays/prod/           a server: images from GHCR, famtasks.app over HTTPS
+k3s/cert-manager/            the Let's Encrypt issuer, applied once per cluster
 ```
 
 | Compose | Kubernetes |
@@ -24,6 +26,7 @@ k3s/overlays/local/          local cluster: secrets from secrets.env (gitignored
 | Dockerfile `HEALTHCHECK` | `startupProbe` and `livenessProbe` on `/health`, `readinessProbe` on `/ready` |
 | `nginx` on port 80 | Traefik Ingress → the same nginx gateway → services |
 | `.env` | ConfigMap `famtasks-config` + Secret `famtasks-secrets` |
+| Prometheus, Grafana on 127.0.0.1 ports | not exposed: `make k3s-prometheus`, `make k3s-grafana` (port-forward) |
 
 The gateway stays behind Traefik so routing, the common error format, rate limits, security
 headers and the hidden iCal token are configured once (`infra/nginx`). Only the resolver and
@@ -39,7 +42,7 @@ pass `K3S_HTTP_PORT=8080`).
 ```bash
 make k3s-cluster     # k3d cluster "famtasks", Traefik on localhost:80
 make k3s-images      # build with Compose (frontend without mocks), import into the cluster
-make k3s-up          # creates secrets.env from the example if missing, applies, waits
+make k3s-up          # creates secrets.env from the example if missing (local only), applies, waits
 ./scripts/smoke-test.sh
 ```
 
@@ -50,6 +53,49 @@ Kubernetes does not see a new image by itself).
 
 On a k3s server instead of k3d, import the images with
 `docker save famtasks/<name>:dev | sudo k3s ctr images import -` and run `make k3s-up`.
+
+## Monitoring
+
+`infra/prometheus` and `infra/grafana` are used unchanged: the scrape targets are short names
+(`user-service:8000`, `nginx-exporter:9113`), and the Services in the namespace have the same
+names as in Compose. Prometheus keeps 15 days in its own volume; Grafana has no volume, as its
+datasource and dashboard come from files. `make k3s-grafana` opens Grafana on
+http://localhost:3000 (admin, `GRAFANA_ADMIN_PASSWORD` from `secrets.env`), `make k3s-prometheus`
+opens Prometheus on http://localhost:9090. CI checks that every target is up
+(`scripts/check-prometheus-targets.sh`).
+
+## Images (GHCR)
+
+`.github/workflows/images.yml` builds the five services and the frontend (without mocks) on every
+push to `main` and pushes them as `ghcr.io/ifaalk/famtasks/<name>`, tagged `latest` and
+`sha-<commit>`. New packages are private: make them public in the package settings on GitHub,
+or give the cluster a token with `read:packages`:
+
+```bash
+kubectl -n famtasks create secret docker-registry ghcr \
+  --docker-server=ghcr.io --docker-username=<github user> --docker-password=<token>
+```
+
+The prod overlay points the namespace's default service account at this secret.
+
+## Production (k3s server)
+
+A server with k3s and the DNS record of `famtasks.app` pointing at it (for another domain,
+change it in `k3s/overlays/prod`: the configmap literals and `ingress.yaml`):
+
+```bash
+# once per cluster: cert-manager and the Let's Encrypt issuer
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+kubectl apply -f k3s/cert-manager/cluster-issuer.yaml
+
+cp k3s/overlays/prod/secrets.env.example k3s/overlays/prod/secrets.env   # and set real values
+make k3s-up K3S_OVERLAY=k3s/overlays/prod
+```
+
+TLS ends at Traefik: cert-manager answers the HTTP-01 challenge through it and stores the
+certificate in `famtasks-tls`; the Traefik middleware `redirect-https` sends plain HTTP to HTTPS.
+Inside the cluster traffic stays HTTP. `PUBLIC_BASE_URL` is `https://famtasks.app`, so cookies
+are `Secure` and the iCal links use HTTPS.
 
 ## Replicas
 
@@ -68,4 +114,5 @@ Everything runs as one replica:
 - k3s puts client traffic through a load balancer that hides the client address, so nginx
   sees Traefik's; rate limits then apply to everyone together. Setting
   `externalTrafficPolicy: Local` on Traefik's service keeps the address.
-- The Ingress has no host and no TLS: an overlay for a real domain adds both.
+- The base Ingress has no host and no TLS, so the local cluster answers on any name; the prod
+  overlay adds both.
