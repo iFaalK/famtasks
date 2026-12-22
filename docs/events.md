@@ -35,7 +35,7 @@ The AMQP message also carries `message_id = event_id`, `type`, `app_id = produce
 |---|---|---|
 | `user.registered` | user-service | — |
 | `family.created` | user-service | collab, analytics |
-| `family.member_joined` | user-service | collab, analytics |
+| `family.member_joined` | user-service | task, collab, analytics |
 | `family.member_removed` | user-service | task, collab, analytics |
 | `family.member_role_changed` | user-service | collab, analytics |
 | `task.created` | task-service | collab, calendar, analytics |
@@ -83,6 +83,16 @@ A `PATCH` that changes the status and other fields publishes `task.updated`, the
 `version` grows with every change: a consumer can ignore an event older than what it stored.
 Consumers that show tasks to people must respect `visibility`: a `private` task belongs to
 `created_by` and `assignee_id` only.
+
+`actor_id` is `null` when task-service changes a task on its own: on `family.member_removed`
+the removed user's tasks lose their assignee, one `task.updated` with `changes: ["assignee_id"]`
+per task.
+
+### What task-service consumes
+
+task-service keeps its own list of family members (`family_members`) from
+`family.member_joined` and `family.member_removed`, and accepts only a member of the family as
+a task's assignee (otherwise 422).
 
 ## Delivery guarantees
 

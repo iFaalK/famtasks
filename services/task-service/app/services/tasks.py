@@ -21,7 +21,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.api.deps import Member
 from app.events.publisher import publisher
-from app.models import Label, Task, TaskStatus, TaskVisibility
+from app.models import FamilyMember, Label, Task, TaskStatus, TaskVisibility
 from app.schemas.tasks import TaskCreate, TaskQuery, TaskUpdate
 from famtasks_common.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from famtasks_common.events import EventType
@@ -32,6 +32,10 @@ _TRACKED_FIELDS = ("title", "description", "priority", "due_at", "visibility", "
 
 class UnknownLabelError(AppError):
     status_code, code, message = 422, "validation_error", "Unknown label"
+
+
+class UnknownAssigneeError(AppError):
+    status_code, code, message = 422, "validation_error", "Assignee is not a family member"
 
 
 def visible_to(member: Member) -> ColumnElement[bool]:
@@ -123,6 +127,20 @@ async def _family_labels(
     return labels
 
 
+async def _check_assignee(
+    session: AsyncSession, member: Member, assignee_id: uuid.UUID | None
+) -> None:
+    if assignee_id is None:
+        return
+    in_family = await session.scalar(
+        select(FamilyMember.user_id).where(
+            FamilyMember.user_id == assignee_id, FamilyMember.family_id == member.family_id
+        )
+    )
+    if in_family is None:
+        raise UnknownAssigneeError()
+
+
 def _set_status(task: Task, status: TaskStatus) -> None:
     if task.status != status:
         task.status = status
@@ -134,7 +152,9 @@ def _state(task: Task) -> dict[str, Any]:
     return state | {"label_ids": {label.id for label in task.labels}, "status": task.status}
 
 
-async def _publish(event_type: EventType, member: Member, task: Task, **extra: Any) -> None:
+async def _publish(
+    event_type: EventType, task: Task, actor_id: uuid.UUID | None, **extra: Any
+) -> None:
     payload = {
         "task_id": task.id,
         "title": task.title,
@@ -146,7 +166,7 @@ async def _publish(event_type: EventType, member: Member, task: Task, **extra: A
         "created_by": task.created_by,
         "completed_at": task.completed_at,
         "version": task.version,
-        "actor_id": member.user_id,
+        "actor_id": actor_id,
         **extra,
     }
     await publisher.publish_event(event_type, task.family_id, payload)
@@ -164,15 +184,16 @@ async def _save(session: AsyncSession, member: Member, task: Task, before: dict[
 
     after = _state(task)
     if changes := [name for name in after if name != "status" and after[name] != before[name]]:
-        await _publish(EventType.TASK_UPDATED, member, task, changes=changes)
+        await _publish(EventType.TASK_UPDATED, task, member.user_id, changes=changes)
     if after["status"] != before["status"]:
         await _publish(
-            EventType.TASK_STATUS_CHANGED, member, task, previous_status=before["status"]
+            EventType.TASK_STATUS_CHANGED, task, member.user_id, previous_status=before["status"]
         )
     return task
 
 
 async def create_task(session: AsyncSession, member: Member, data: TaskCreate) -> Task:
+    await _check_assignee(session, member, data.assignee_id)
     task = Task(
         family_id=member.family_id,
         title=data.title,
@@ -187,7 +208,7 @@ async def create_task(session: AsyncSession, member: Member, data: TaskCreate) -
     )
     session.add(task)
     await session.commit()
-    await _publish(EventType.TASK_CREATED, member, task)
+    await _publish(EventType.TASK_CREATED, task, member.user_id)
     return task
 
 
@@ -222,6 +243,7 @@ async def assign_task(
     session: AsyncSession, member: Member, task_id: uuid.UUID, assignee_id: uuid.UUID | None
 ) -> Task:
     task = await _task_to_change(session, member, task_id)
+    await _check_assignee(session, member, assignee_id)
     before = _state(task)
     task.assignee_id = assignee_id
     return await _save(session, member, task, before)
@@ -233,4 +255,20 @@ async def delete_task(session: AsyncSession, member: Member, task_id: uuid.UUID)
         raise ForbiddenError("Only an admin or the creator can delete this task")
     await session.delete(task)
     await session.commit()
-    await _publish(EventType.TASK_DELETED, member, task)
+    await _publish(EventType.TASK_DELETED, task, member.user_id)
+
+
+async def unassign_member(session: AsyncSession, family_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    # A user who left the family: their tasks stay, without an assignee. actor_id is null,
+    # task-service makes this change itself.
+    tasks = list(
+        await session.scalars(
+            select(Task).where(Task.family_id == family_id, Task.assignee_id == user_id)
+        )
+    )
+    for task in tasks:
+        task.assignee_id = None
+    # A concurrent edit ends in StaleDataError: the consumer retries the whole event.
+    await session.commit()
+    for task in tasks:
+        await _publish(EventType.TASK_UPDATED, task, None, changes=["assignee_id"])

@@ -1,8 +1,10 @@
 import uuid
 
 import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from tests.conftest import auth
+from tests.conftest import auth, join
 
 TASKS = "/api/tasks"
 FAMILY = uuid.uuid4()
@@ -10,6 +12,11 @@ ADMIN_ID, ALICE_ID, BOB_ID = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 ADMIN = auth(ADMIN_ID, FAMILY, "admin")
 ALICE = auth(ALICE_ID, FAMILY)
 BOB = auth(BOB_ID, FAMILY)
+
+
+@pytest.fixture(autouse=True)
+async def members(sessions: async_sessionmaker[AsyncSession]) -> None:
+    await join(sessions, FAMILY, ADMIN_ID, ALICE_ID, BOB_ID)
 
 
 async def create(api: httpx.AsyncClient, headers: dict[str, str] = ALICE, **body: object) -> dict:

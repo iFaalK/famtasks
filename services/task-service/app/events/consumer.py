@@ -1,23 +1,31 @@
 """Subscriptions of task-service. Queue bindings live in infra/rabbitmq/definitions.json."""
 
-import logging
+import uuid
 
 from app.config import get_settings
+from app.db import SessionLocal
+from app.services import members
 from famtasks_common.events import EventEnvelope, EventType
 from famtasks_common.messaging import EventConsumer
 
-logger = logging.getLogger(__name__)
 _settings = get_settings()
 
 consumer = EventConsumer(_settings.rabbitmq_url.get_secret_value(), _settings.rabbitmq_queue)
 
-SUBSCRIBED_EVENTS = (EventType.FAMILY_MEMBER_REMOVED,)
+
+def _membership(event: EventEnvelope) -> tuple[uuid.UUID, uuid.UUID]:
+    if event.family_id is None:
+        raise ValueError(f"{event.type} without family_id")
+    return event.family_id, uuid.UUID(event.payload["user_id"])
 
 
-async def log_event(event: EventEnvelope) -> None:
-    # Sprint 1: no business logic yet, the event is only acknowledged.
-    logger.info("Event received", extra={"event_type": event.type, "event_id": str(event.event_id)})
+@consumer.on(EventType.FAMILY_MEMBER_JOINED)
+async def member_joined(event: EventEnvelope) -> None:
+    async with SessionLocal() as session:
+        await members.add_member(session, *_membership(event))
 
 
-for _event_type in SUBSCRIBED_EVENTS:
-    consumer.on(_event_type)(log_event)
+@consumer.on(EventType.FAMILY_MEMBER_REMOVED)
+async def member_removed(event: EventEnvelope) -> None:
+    async with SessionLocal() as session:
+        await members.remove_member(session, *_membership(event))

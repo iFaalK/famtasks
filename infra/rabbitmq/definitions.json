@@ -25,6 +25,7 @@
       "arguments": { "x-queue-type": "classic" } }
   ],
   "bindings": [
+    { "source": "famtasks.events", "vhost": "/", "destination": "task-service.events",      "destination_type": "queue", "routing_key": "family.member_joined",  "arguments": {} },
     { "source": "famtasks.events", "vhost": "/", "destination": "task-service.events",      "destination_type": "queue", "routing_key": "family.member_removed", "arguments": {} },
 
     { "source": "famtasks.events", "vhost": "/", "destination": "collab-service.events",    "destination_type": "queue", "routing_key": "task.*",   "arguments": {} },
