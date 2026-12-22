@@ -32,6 +32,14 @@ CI and prod-like runs use `docker compose -f docker-compose.yml`.
 Frontend with hot reload: `cd frontend && npm ci && npm run dev` (Vite proxies `/api` and `/ws` to
 the gateway). `VITE_USE_MOCKS=true` runs it without a backend.
 
+### Google sign-in (optional)
+
+Without keys the "Sign in with Google" button just returns to the login page. To enable it,
+create an OAuth client of type "Web application" in Google Cloud Console (APIs & Services →
+Credentials), add `http://localhost/api/users/auth/google/callback` to its authorized redirect
+URIs and put the client id and secret into `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
+A Google account whose email is already registered is linked to that account.
+
 ## Commands
 
 `make help` lists everything. Main targets: `up`, `down`, `logs`, `ps`, `build`, `test`, `lint`,

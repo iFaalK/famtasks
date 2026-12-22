@@ -9,7 +9,7 @@ Prometheus + Grafana, all in Docker Compose.
 | Service | API prefix | Schema | Publishes | Consumes |
 |---|---|---|---|---|
 | user-service | `/api/users` | `users` | `user.*`, `family.*` | — |
-| task-service | `/api/tasks` | `tasks` | `task.*` | `family.member_removed` |
+| task-service | `/api/tasks` | `tasks` | `task.*` | `family.member_joined`, `family.member_removed` |
 | collab-service | `/api/collab`, `/ws` | `collab` | `comment.created` | `task.*`, `family.*` |
 | calendar-service | `/api/calendar` | `calendar` | — | `task.*` |
 | analytics-service | `/api/analytics` | `analytics` | — | `task.*`, `family.*` |
