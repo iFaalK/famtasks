@@ -12,4 +12,4 @@ def test_health(client: TestClient, path: str) -> None:
 def test_ready_reports_unavailable_dependencies(client: TestClient) -> None:
     response = client.get("/ready")
     assert response.status_code == 503
-    assert set(response.json()["checks"]) == {"database", "rabbitmq"}
+    assert set(response.json()["checks"]) == {"database", "rabbitmq", "consumer"}
