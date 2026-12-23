@@ -51,6 +51,11 @@ The app is on http://localhost. `make k3s-down` deletes the namespace with its v
 `kubectl -n famtasks rollout restart deployment/<name>` (the tag `dev` does not change, so
 Kubernetes does not see a new image by itself).
 
+The cluster's API is on `127.0.0.1:6550` (`K3S_API_PORT`). Without an explicit address k3d on
+Windows writes `host.docker.internal` into kubeconfig, and kubectl may time out on it. For a
+cluster created without it: `kubectl config set-cluster k3d-famtasks --server=https://127.0.0.1:<port>`,
+the port from `docker ps` (`k3d-famtasks-serverlb`, the one mapped to 6443).
+
 On a k3s server instead of k3d, import the images with
 `docker save famtasks/<name>:dev | sudo k3s ctr images import -` and run `make k3s-up`.
 
@@ -66,7 +71,7 @@ opens Prometheus on http://localhost:9090. CI checks that every target is up
 
 ## Images (GHCR)
 
-`.github/workflows/images.yml` builds the five services and the frontend (without mocks) on every
+`.github/workflows/images.yml` builds the four services and the frontend (without mocks) on every
 push to `main` and pushes them as `ghcr.io/ifaalk/famtasks/<name>`, tagged `latest` and
 `sha-<commit>`. New packages are private: make them public in the package settings on GitHub,
 or give the cluster a token with `read:packages`:
