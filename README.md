@@ -34,13 +34,19 @@ CI and prod-like runs use `docker compose -f docker-compose.yml`.
 Frontend with hot reload: `cd frontend && npm ci && npm run dev` (Vite proxies `/api` and `/ws` to
 the gateway). `VITE_USE_MOCKS=true` runs it without a backend.
 
-### Google sign-in (optional)
+### Google sign-in
 
-Without keys the "Sign in with Google" button just returns to the login page. To enable it,
-create an OAuth client of type "Web application" in Google Cloud Console (APIs & Services →
-Credentials), add `http://localhost/api/users/auth/google/callback` to its authorized redirect
-URIs and put the client id and secret into `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
-A Google account whose email is already registered is linked to that account.
+`.env.example` (and `k3s/overlays/local/secrets.env.example`) already holds the project's shared
+dev OAuth client, so "Sign in with Google" works on `http://localhost` right after
+`cp .env.example .env`. If you created `.env` earlier, copy `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` from the example. The client redirects only to
+`http://localhost/api/users/auth/google/callback`, so open the app at exactly `http://localhost`
+(port 80), not `127.0.0.1` or another port.
+
+To use your own client instead, create an OAuth client of type "Web application" in Google Cloud
+Console (APIs & Services → Credentials) with that redirect URI and put its id and secret into
+`.env`. Empty values disable the button. A Google account whose email is already registered is
+linked to that account.
 
 ## Commands
 
