@@ -11,6 +11,10 @@ router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 
 
 @router.get("")
+# Before the gateway routed /api/calendar exactly, nginx answered it with a permanent redirect
+# to /api/calendar/, and browsers keep that redirect cached: answering here, not with a 307 back,
+# keeps them out of a redirect loop.
+@router.get("/", include_in_schema=False)
 async def get_range(
     query: Annotated[RangeQuery, Query()], member: MemberDep, session: SessionDep
 ) -> CalendarOut:

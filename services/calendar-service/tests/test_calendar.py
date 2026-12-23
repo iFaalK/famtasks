@@ -128,6 +128,12 @@ async def test_invalid_event_is_422(api: httpx.AsyncClient, body: dict) -> None:
     assert response.json()["error"]["code"] == "validation_error"
 
 
+async def test_trailing_slash_is_answered_not_redirected(api: httpx.AsyncClient) -> None:
+    response = await api.get(f"{CALENDAR}/", params=DECEMBER, headers=ALICE)
+    assert response.status_code == 200
+    assert response.json() == (await api.get(CALENDAR, params=DECEMBER, headers=ALICE)).json()
+
+
 async def test_bad_range_is_422(api: httpx.AsyncClient) -> None:
     backwards = {"from": DECEMBER["to"], "to": DECEMBER["from"]}
     assert (await api.get(CALENDAR, params=backwards, headers=ALICE)).status_code == 422
