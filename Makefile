@@ -17,8 +17,8 @@ TARGET_PY_DIRS  := $(if $(s),services/$(s),$(PY_DIRS))
 
 .PHONY: help
 help: ## Show this help
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
-		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
+		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 	@echo
 	@echo "  s=<service>  limits test/lint/fmt/logs/migrate to one service, e.g. s=task-service"
 
@@ -101,8 +101,20 @@ K3S_HTTP_PORT ?= 80
 K3S_API_PORT  ?= 6550
 IMAGE_TAG     ?= dev
 K3S_IMAGES    := $(foreach svc,$(SERVICES) frontend,famtasks/$(svc):$(IMAGE_TAG))
+K3S_WORKLOADS := $(addprefix statefulset/,postgres rabbitmq prometheus) \
+	$(addprefix deployment/,$(SERVICES) frontend nginx grafana postgres-exporter nginx-exporter)
+K3S_URL_PORT  := $(if $(filter 80,$(K3S_HTTP_PORT)),,:$(K3S_HTTP_PORT))
 
-.PHONY: k3s-cluster k3s-images k3s-up k3s-grafana k3s-prometheus k3s-down k3s-delete-cluster
+.PHONY: k3s k3s-cluster k3s-images k3s-up k3s-wait k3s-urls k3s-start k3s-stop
+.PHONY: k3s-grafana k3s-prometheus k3s-down k3s-delete-cluster
+k3s: ## Everything at once: the cluster (created or started), images, the app, monitoring
+	@if k3d cluster get $(K3D_CLUSTER) >/dev/null 2>&1; then \
+		k3d cluster start $(K3D_CLUSTER); \
+	else \
+		$(MAKE) --no-print-directory k3s-cluster; \
+	fi
+	@$(MAKE) --no-print-directory k3s-images k3s-up k3s-urls
+
 k3s-cluster: ## Create a local k3s cluster in Docker (k3d), the app on http://localhost
 	@# An explicit 127.0.0.1: otherwise k3d on Windows writes host.docker.internal into kubeconfig,
 	@# which can resolve to an address kubectl cannot reach.
@@ -121,18 +133,34 @@ k3s-up: ## Apply the manifests and wait until everything is ready
 		echo "Created $(K3S_OVERLAY)/secrets.env"; \
 	}
 	kubectl apply -k $(K3S_OVERLAY)
-	@for workload in $(addprefix statefulset/,postgres rabbitmq prometheus) \
-		$(addprefix deployment/,$(SERVICES) frontend nginx grafana postgres-exporter nginx-exporter); do \
+	@$(MAKE) --no-print-directory k3s-wait
+
+k3s-wait:
+	@for workload in $(K3S_WORKLOADS); do \
 		kubectl -n famtasks rollout status $$workload --timeout=5m; \
 	done
 
-k3s-grafana: ## Open Grafana from the cluster on http://localhost:3000
+k3s-urls: ## The local cluster's addresses
+	@echo "App         http://localhost$(K3S_URL_PORT)"
+	@echo "Grafana     http://grafana.localhost$(K3S_URL_PORT)     admin / GRAFANA_ADMIN_PASSWORD"
+	@echo "Prometheus  http://prometheus.localhost$(K3S_URL_PORT)"
+	@echo "RabbitMQ    http://rabbitmq.localhost$(K3S_URL_PORT)    famtasks / RABBITMQ_PASSWORD"
+	@echo "Passwords are in $(K3S_OVERLAY)/secrets.env"
+
+k3s-start: ## Start the stopped cluster, the data kept, and wait until the app is ready
+	k3d cluster start $(K3D_CLUSTER)
+	@$(MAKE) --no-print-directory k3s-wait k3s-urls
+
+k3s-stop: ## Stop the cluster, keeping the data
+	k3d cluster stop $(K3D_CLUSTER)
+
+k3s-grafana: ## Grafana by port-forward on http://localhost:3000 (a cluster without *.localhost)
 	kubectl -n famtasks port-forward service/grafana 3000:3000
 
-k3s-prometheus: ## Open Prometheus from the cluster on http://localhost:9090
+k3s-prometheus: ## Prometheus by port-forward on http://localhost:9090
 	kubectl -n famtasks port-forward service/prometheus 9090:9090
 
-k3s-down: ## Delete the app from the cluster (volumes too)
+k3s-down: ## Delete the app with its volumes: the database starts empty after k3s-up
 	kubectl delete namespace famtasks --ignore-not-found
 
 k3s-delete-cluster: ## Delete the k3d cluster

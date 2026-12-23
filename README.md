@@ -51,8 +51,8 @@ linked to that account.
 ## Commands
 
 `make help` lists everything. Main targets: `up`, `down`, `logs`, `ps`, `build`, `test`, `lint`,
-`fmt`, `migrate`, `new-migration s=<service> m="message"`; `k3s-cluster`, `k3s-images`,
-`k3s-up` ([docs/k3s.md](docs/k3s.md)). Without make, run the same thing
+`fmt`, `migrate`, `new-migration s=<service> m="message"`; `k3s` (everything on a local k3s
+cluster), `k3s-stop`, `k3s-start` ([docs/k3s.md](docs/k3s.md)). Without make, run the same thing
 directly, e.g. `cd services/task-service && uv sync && uv run pytest`.
 
 Pre-commit hooks: `uvx pre-commit install`.

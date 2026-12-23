@@ -13,7 +13,8 @@ k3s/base/                    namespace famtasks, workloads, services, Ingress
   services/python-service.yaml   what all of them share, applied as a patch: init containers, probes, security, common env
   gateway/                   nginx Deployment and the cluster's upstreams.conf
   monitoring/                Prometheus, Grafana, Postgres and nginx exporters
-k3s/overlays/local/          local cluster: secrets from secrets.env (gitignored), images famtasks/*:dev
+k3s/overlays/local/          local cluster: secrets from secrets.env (gitignored), images famtasks/*:dev,
+                             Grafana, Prometheus and the RabbitMQ UI on *.localhost
 k3s/overlays/prod/           a server: images from GHCR, famtasks.app over HTTPS
 k3s/cert-manager/            the Let's Encrypt issuer, applied once per cluster
 ```
@@ -26,7 +27,7 @@ k3s/cert-manager/            the Let's Encrypt issuer, applied once per cluster
 | Dockerfile `HEALTHCHECK` | `startupProbe` and `livenessProbe` on `/health`, `readinessProbe` on `/ready` |
 | `nginx` on port 80 | Traefik Ingress → the same nginx gateway → services |
 | `.env` | ConfigMap `famtasks-config` + Secret `famtasks-secrets` |
-| Prometheus, Grafana on 127.0.0.1 ports | not exposed: `make k3s-prometheus`, `make k3s-grafana` (port-forward) |
+| Prometheus, Grafana, RabbitMQ UI on 127.0.0.1 ports | locally on `*.localhost` (Ingress of the local overlay); on a server not exposed, `make k3s-prometheus`, `make k3s-grafana` (port-forward) |
 
 The gateway stays behind Traefik so routing, the common error format, rate limits, security
 headers and the hidden iCal token are configured once (`infra/nginx`). Only the resolver and
@@ -40,16 +41,33 @@ Requirements: Docker, `kubectl`, `k3d`, `make`. Port 80 must be free (stop Compo
 pass `K3S_HTTP_PORT=8080`).
 
 ```bash
-make k3s-cluster     # k3d cluster "famtasks", Traefik on localhost:80
-make k3s-images      # build with Compose (frontend without mocks), import into the cluster
-make k3s-up          # creates secrets.env from the example if missing (local only), applies, waits
-./scripts/smoke-test.sh
+make k3s             # everything: creates the cluster (or starts it), builds and imports images, applies, waits
+make smoke
 ```
 
-The app is on http://localhost. `make k3s-down` deletes the namespace with its volumes,
-`make k3s-delete-cluster` the whole cluster. After code changes: `make k3s-images`, then
-`kubectl -n famtasks rollout restart deployment/<name>` (the tag `dev` does not change, so
-Kubernetes does not see a new image by itself).
+`make k3s` runs `k3s-cluster` (k3d cluster "famtasks", Traefik on localhost:80) when there is no
+cluster, then `k3s-images` (build with Compose, frontend without mocks, import into the
+cluster) and `k3s-up` (creates `secrets.env` from the example if missing, local only; applies;
+waits), and prints the addresses:
+
+| | |
+|---|---|
+| App | http://localhost |
+| Grafana | http://grafana.localhost (admin, `GRAFANA_ADMIN_PASSWORD`) |
+| Prometheus | http://prometheus.localhost |
+| RabbitMQ UI | http://rabbitmq.localhost (famtasks, `RABBITMQ_PASSWORD`) |
+
+Passwords are in `k3s/overlays/local/secrets.env`. Browsers resolve `*.localhost` to 127.0.0.1
+without a hosts entry.
+
+| Keeps the data | Drops it |
+|---|---|
+| `make k3s-stop`, `make k3s-start` (waits until ready) | `make k3s-down`: the namespace with its volumes, the database starts empty |
+| `make k3s` or `make k3s-up` again: applies only what changed | `make k3s-delete-cluster`: the whole cluster |
+
+After code changes: `make k3s-images`, then `kubectl -n famtasks rollout restart
+deployment/<name>` (the tag `dev` does not change, so Kubernetes does not see a new image by
+itself).
 
 The cluster's API is on `127.0.0.1:6550` (`K3S_API_PORT`). Without an explicit address k3d on
 Windows writes `host.docker.internal` into kubeconfig, and kubectl may time out on it. For a
@@ -64,9 +82,9 @@ On a k3s server instead of k3d, import the images with
 `infra/prometheus` and `infra/grafana` are used unchanged: the scrape targets are short names
 (`user-service:8000`, `nginx-exporter:9113`), and the Services in the namespace have the same
 names as in Compose. Prometheus keeps 15 days in its own volume; Grafana has no volume, as its
-datasource and dashboard come from files. `make k3s-grafana` opens Grafana on
-http://localhost:3000 (admin, `GRAFANA_ADMIN_PASSWORD` from `secrets.env`), `make k3s-prometheus`
-opens Prometheus on http://localhost:9090. CI checks that every target is up
+datasource and dashboard come from files. Locally they are on `*.localhost` (above); on a
+server `make k3s-grafana` opens Grafana on http://localhost:3000 and `make k3s-prometheus`
+Prometheus on http://localhost:9090 by port-forward. CI checks that every target is up
 (`scripts/check-prometheus-targets.sh`).
 
 ## Images (GHCR)
