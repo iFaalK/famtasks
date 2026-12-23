@@ -98,12 +98,16 @@ smoke: ## Smoke test through the gateway (BASE_URL=http://localhost)
 K3S_OVERLAY   ?= k3s/overlays/local
 K3D_CLUSTER   ?= famtasks
 K3S_HTTP_PORT ?= 80
+K3S_API_PORT  ?= 6550
 IMAGE_TAG     ?= dev
 K3S_IMAGES    := $(foreach svc,$(SERVICES) frontend,famtasks/$(svc):$(IMAGE_TAG))
 
 .PHONY: k3s-cluster k3s-images k3s-up k3s-grafana k3s-prometheus k3s-down k3s-delete-cluster
 k3s-cluster: ## Create a local k3s cluster in Docker (k3d), the app on http://localhost
-	k3d cluster create $(K3D_CLUSTER) --port "$(K3S_HTTP_PORT):80@loadbalancer" --wait
+	@# An explicit 127.0.0.1: otherwise k3d on Windows writes host.docker.internal into kubeconfig,
+	@# which can resolve to an address kubectl cannot reach.
+	k3d cluster create $(K3D_CLUSTER) --port "$(K3S_HTTP_PORT):80@loadbalancer" \
+		--api-port 127.0.0.1:$(K3S_API_PORT) --wait
 
 k3s-images: env ## Build the images (frontend without mocks) and import them into k3d
 	VITE_USE_MOCKS=false docker compose -f docker-compose.yml build $(SERVICES) frontend

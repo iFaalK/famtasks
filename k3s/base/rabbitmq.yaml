@@ -38,9 +38,23 @@ spec:
     metadata:
       labels: *labels
     spec:
+      # The image's own user. Probes run as the container's user: as root, the first probe's CLI
+      # created the Erlang cookie on a fresh volume before the server, owned by root, and the
+      # server crashed once on reading it.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: rabbitmq
           image: rabbitmq:3.13-management-alpine
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           ports:
             - name: amqp
               containerPort: 5672
