@@ -51,8 +51,6 @@ services:
       COLLAB_SERVICE_DB_PASSWORD: ${COLLAB_SERVICE_DB_PASSWORD:?COLLAB_SERVICE_DB_PASSWORD is not set}
       CALENDAR_SERVICE_DB_USER: ${CALENDAR_SERVICE_DB_USER:-calendar_svc}
       CALENDAR_SERVICE_DB_PASSWORD: ${CALENDAR_SERVICE_DB_PASSWORD:?CALENDAR_SERVICE_DB_PASSWORD is not set}
-      ANALYTICS_SERVICE_DB_USER: ${ANALYTICS_SERVICE_DB_USER:-analytics_svc}
-      ANALYTICS_SERVICE_DB_PASSWORD: ${ANALYTICS_SERVICE_DB_PASSWORD:?ANALYTICS_SERVICE_DB_PASSWORD is not set}
       POSTGRES_MONITOR_USER: ${POSTGRES_MONITOR_USER:-famtasks_monitor}
       POSTGRES_MONITOR_PASSWORD: ${POSTGRES_MONITOR_PASSWORD:?POSTGRES_MONITOR_PASSWORD is not set}
     volumes:
@@ -175,20 +173,6 @@ services:
       RABBITMQ_QUEUE: calendar-service.events
       ICAL_TIMEZONE: ${ICAL_TIMEZONE:-Europe/Kyiv}
 
-  analytics-service:
-    <<: *python-service
-    image: famtasks/analytics-service:${IMAGE_TAG:-dev}
-    build:
-      context: .
-      dockerfile: services/analytics-service/Dockerfile
-    environment:
-      <<: *service-env
-      SERVICE_NAME: analytics-service
-      DB_SCHEMA: analytics
-      DB_USER: ${ANALYTICS_SERVICE_DB_USER:-analytics_svc}
-      DB_PASSWORD: ${ANALYTICS_SERVICE_DB_PASSWORD:?ANALYTICS_SERVICE_DB_PASSWORD is not set}
-      RABBITMQ_QUEUE: analytics-service.events
-
   frontend:
     image: famtasks/frontend:${IMAGE_TAG:-dev}
     build:
@@ -217,8 +201,6 @@ services:
       collab-service:
         condition: service_healthy
       calendar-service:
-        condition: service_healthy
-      analytics-service:
         condition: service_healthy
       frontend:
         condition: service_healthy

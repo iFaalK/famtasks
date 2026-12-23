@@ -6,7 +6,7 @@ SHELL := bash
 .DEFAULT_GOAL := help
 
 COMPOSE  ?= docker compose
-SERVICES := user-service task-service collab-service calendar-service analytics-service
+SERVICES := user-service task-service collab-service calendar-service
 PY_DIRS  := libs/common $(addprefix services/,$(SERVICES))
 
 # Optional: limit to one service, e.g. `make test s=task-service`

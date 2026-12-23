@@ -13,7 +13,6 @@ SERVICE_PREFIXES=(
     /api/tasks
     /api/collab
     /api/calendar
-    /api/analytics
 )
 
 failures=0
@@ -97,6 +96,8 @@ expect_status /api/tasks 401
 body_contains "401 uses the error format" '"error"'
 expect_status /api/users/me 401
 expect_status /api/users/me 401 -H "Authorization: Bearer not-a-jwt"
+# Feed paths without a trailing slash must reach the service, not the /api/ fallback.
+expect_status "/api/calendar?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00Z" 401
 
 echo "Public endpoints"
 # The feed needs no JWT: an unknown token is 404 from calendar-service, not 401.

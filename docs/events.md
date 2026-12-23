@@ -34,14 +34,14 @@ The AMQP message also carries `message_id = event_id`, `type`, `app_id = produce
 | Type | Producer | Consumers |
 |---|---|---|
 | `user.registered` | user-service | — |
-| `family.created` | user-service | collab, analytics |
-| `family.member_joined` | user-service | task, collab, calendar, analytics |
-| `family.member_removed` | user-service | task, collab, calendar, analytics |
-| `family.member_role_changed` | user-service | collab, analytics |
-| `task.created` | task-service | collab, calendar, analytics |
-| `task.updated` | task-service | collab, calendar, analytics |
-| `task.status_changed` | task-service | collab, calendar, analytics |
-| `task.deleted` | task-service | collab, calendar, analytics |
+| `family.created` | user-service | collab |
+| `family.member_joined` | user-service | task, collab, calendar |
+| `family.member_removed` | user-service | task, collab, calendar |
+| `family.member_role_changed` | user-service | collab |
+| `task.created` | task-service | collab, calendar |
+| `task.updated` | task-service | collab, calendar |
+| `task.status_changed` | task-service | collab, calendar |
+| `task.deleted` | task-service | collab, calendar |
 | `comment.created` | collab-service | — |
 | `calendar.event_created` | calendar-service | collab |
 | `calendar.event_updated` | calendar-service | collab |

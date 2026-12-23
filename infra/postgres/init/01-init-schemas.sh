@@ -30,11 +30,10 @@ ALTER ROLE :"role" IN DATABASE :"dbname" SET search_path TO :"schema";
 SQL
     }
 
-    create_service_role "${USER_SERVICE_DB_USER:-user_svc}"           "${USER_SERVICE_DB_PASSWORD:?}"      users
-    create_service_role "${TASK_SERVICE_DB_USER:-task_svc}"           "${TASK_SERVICE_DB_PASSWORD:?}"      tasks
-    create_service_role "${COLLAB_SERVICE_DB_USER:-collab_svc}"       "${COLLAB_SERVICE_DB_PASSWORD:?}"    collab
-    create_service_role "${CALENDAR_SERVICE_DB_USER:-calendar_svc}"   "${CALENDAR_SERVICE_DB_PASSWORD:?}"  calendar
-    create_service_role "${ANALYTICS_SERVICE_DB_USER:-analytics_svc}" "${ANALYTICS_SERVICE_DB_PASSWORD:?}" analytics
+    create_service_role "${USER_SERVICE_DB_USER:-user_svc}"         "${USER_SERVICE_DB_PASSWORD:?}"     users
+    create_service_role "${TASK_SERVICE_DB_USER:-task_svc}"         "${TASK_SERVICE_DB_PASSWORD:?}"     tasks
+    create_service_role "${COLLAB_SERVICE_DB_USER:-collab_svc}"     "${COLLAB_SERVICE_DB_PASSWORD:?}"   collab
+    create_service_role "${CALENDAR_SERVICE_DB_USER:-calendar_svc}" "${CALENDAR_SERVICE_DB_PASSWORD:?}" calendar
 
     # Read-only monitoring role for postgres-exporter.
     local monitor="${POSTGRES_MONITOR_USER:-famtasks_monitor}"

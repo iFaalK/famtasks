@@ -25,7 +25,6 @@ jobs:
           - services/task-service
           - services/collab-service
           - services/calendar-service
-          - services/analytics-service
     defaults:
       run:
         working-directory: ${{ matrix.project }}

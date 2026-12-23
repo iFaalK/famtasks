@@ -53,15 +53,6 @@ services:
       - ./services/calendar-service/migrations:/src/services/calendar-service/migrations
       - ./libs/common/src:/src/libs/common/src
 
-  analytics-service:
-    command: *dev-command
-    environment: *dev-env
-    ports: ["127.0.0.1:8005:8000"]
-    volumes:
-      - ./services/analytics-service/app:/src/services/analytics-service/app
-      - ./services/analytics-service/migrations:/src/services/analytics-service/migrations
-      - ./libs/common/src:/src/libs/common/src
-
   postgres:
     ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"]
 

@@ -4,7 +4,6 @@ import { Layout } from './components/Layout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RealtimeProvider } from './context/RealtimeContext';
 import { ActivityPage } from './pages/ActivityPage';
-import { AnalyticsPage } from './pages/AnalyticsPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { FamilyPage } from './pages/FamilyPage';
 import { FamilySetupPage } from './pages/FamilySetupPage';
@@ -56,7 +55,6 @@ export const App: React.FC = () => {
               <Route index element={<Navigate to="/tasks" replace />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="calendar" element={<CalendarPage />} />
-              <Route path="analytics" element={<AnalyticsPage />} />
               <Route path="activity" element={<ActivityPage />} />
               <Route path="family" element={<FamilyPage />} />
             </Route>

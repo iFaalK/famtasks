@@ -25,9 +25,6 @@ images:
   - name: famtasks/calendar-service
     newName: ghcr.io/ifaalk/famtasks/calendar-service
     newTag: latest
-  - name: famtasks/analytics-service
-    newName: ghcr.io/ifaalk/famtasks/analytics-service
-    newTag: latest
   - name: famtasks/frontend
     newName: ghcr.io/ifaalk/famtasks/frontend
     newTag: latest

@@ -5,6 +5,7 @@ import { collabApi } from '../api/collab';
 import { tasksApi } from '../api/tasks';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
+import { toLocalInput } from '../utils/datetime';
 import type {
   Comment,
   FamilyMember,
@@ -34,9 +35,7 @@ export const TaskModal: React.FC<Props> = ({ task, members, labels, onClose, onS
   const [priority, setPriority] = useState<TaskPriority>(task?.priority || 'medium');
   const [visibility, setVisibility] = useState<TaskVisibility>(task?.visibility || 'family');
   const [assigneeId, setAssigneeId] = useState<string>(task?.assigneeId || '');
-  const [dueAt, setDueAt] = useState<string>(
-    task?.dueAt ? task.dueAt.slice(0, 16) : ''
-  );
+  const [dueAt, setDueAt] = useState<string>(task?.dueAt ? toLocalInput(task.dueAt) : '');
   const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>(
     task?.labels?.map((l) => l.id) || []
   );
@@ -141,7 +140,7 @@ export const TaskModal: React.FC<Props> = ({ task, members, labels, onClose, onS
     setPriority(fresh.priority);
     setVisibility(fresh.visibility);
     setAssigneeId(fresh.assigneeId || '');
-    setDueAt(fresh.dueAt ? fresh.dueAt.slice(0, 16) : '');
+    setDueAt(fresh.dueAt ? toLocalInput(fresh.dueAt) : '');
     setSelectedLabelIds(fresh.labels?.map((l) => l.id) || []);
     setVersion(fresh.version);
     setConflictError(false);
