@@ -17,7 +17,6 @@ resources:
   - services/task-service.yaml
   - services/collab-service.yaml
   - services/calendar-service.yaml
-  - services/analytics-service.yaml
   - frontend.yaml
   - gateway/nginx.yaml
   - ingress.yaml

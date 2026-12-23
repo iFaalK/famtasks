@@ -23,7 +23,7 @@ docker compose up -d --build     # or: make up
 |---|---|
 | http://localhost | App (through nginx) |
 | http://localhost/api/tasks/docs | OpenAPI of a service (same for `/api/users`, `/api/collab`, …) |
-| http://127.0.0.1:8001 … 8005 | Services directly (user, task, collab, calendar, analytics) |
+| http://127.0.0.1:8001 … 8004 | Services directly (user, task, collab, calendar) |
 | http://127.0.0.1:15672 | RabbitMQ UI |
 | http://127.0.0.1:9090 | Prometheus |
 | http://127.0.0.1:3000 | Grafana |

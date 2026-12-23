@@ -1,15 +1,12 @@
 import type {
   ActivityItem,
-  AnalyticsSummary,
   CalendarEvent,
   CalendarFeedResponse,
   Comment,
   Family,
   Label,
-  MemberProductivity,
   PaginatedResponse,
   Task,
-  TrendPoint,
   User,
 } from '../types';
 
@@ -296,26 +293,6 @@ export async function handleMockRequest<T>(path: string, options: RequestInit = 
   }
   if (cleanPath === '/api/calendar/ical-token' && method === 'POST') {
     return { token: 'mock-ical-token', icalUrl: `${window.location.origin}/api/calendar/ical/mock-ical-token.ics` } as T;
-  }
-
-  // Analytics
-  if (cleanPath === '/api/analytics/summary') {
-    const sum: AnalyticsSummary = { createdCount: 14, completedCount: 10, overdueCount: 1, avgCompletionHours: 12.5 };
-    return sum as T;
-  }
-  if (cleanPath === '/api/analytics/members') {
-    const mem: MemberProductivity[] = [
-      { userId: 'u-1', displayName: 'Олександр', completedCount: 6, onTimeRate: 0.9, byPriority: { low: 1, medium: 3, high: 2 } },
-      { userId: 'u-2', displayName: 'Олена', completedCount: 4, onTimeRate: 1.0, byPriority: { low: 1, medium: 2, high: 1 } },
-    ];
-    return mem as T;
-  }
-  if (cleanPath === '/api/analytics/trend') {
-    const tr: TrendPoint[] = [
-      { period: 'Тиждень 1', createdCount: 5, completedCount: 4 },
-      { period: 'Тиждень 2', createdCount: 9, completedCount: 6 },
-    ];
-    return tr as T;
   }
 
   return {} as T;

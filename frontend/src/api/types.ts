@@ -116,27 +116,6 @@ export interface CalendarFeedResponse {
   deadlines: TaskDeadline[];
 }
 
-export interface AnalyticsSummary {
-  createdCount: number;
-  completedCount: number;
-  overdueCount: number;
-  avgCompletionHours: number;
-}
-
-export interface MemberProductivity {
-  userId: string;
-  displayName: string;
-  completedCount: number;
-  onTimeRate: number;
-  byPriority: Record<TaskPriority, number>;
-}
-
-export interface TrendPoint {
-  period: string;
-  createdCount: number;
-  completedCount: number;
-}
-
 export interface WsMessage<T = unknown> {
   type: string;
   data: T;

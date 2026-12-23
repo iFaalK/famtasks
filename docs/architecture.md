@@ -1,7 +1,7 @@
 # Architecture
 
 FamTasks is a browser app where family members create, assign and track tasks together in real
-time. Five Python services behind one NGINX gateway, a React SPA, PostgreSQL, RabbitMQ and
+time. Four Python services behind one NGINX gateway, a React SPA, PostgreSQL, RabbitMQ and
 Prometheus + Grafana, all in Docker Compose; the app also runs on k3s ([k3s.md](k3s.md)).
 
 ## Services
@@ -12,7 +12,6 @@ Prometheus + Grafana, all in Docker Compose; the app also runs on k3s ([k3s.md](
 | task-service | `/api/tasks` | `tasks` | `task.*` | `family.member_joined`, `family.member_removed` |
 | collab-service | `/api/collab`, `/ws` | `collab` | `comment.created` | `task.*`, `family.*`, `calendar.*` |
 | calendar-service | `/api/calendar` | `calendar` | `calendar.*` | `task.*`, `family.member_joined`, `family.member_removed` |
-| analytics-service | `/api/analytics` | `analytics` | — | `task.*`, `family.*` |
 
 - **user-service:** registration, login, JWT and refresh token (httpOnly cookie), Google
   sign-in, the user's family (one per user), invitations and member roles (`admin`, `member`).
@@ -23,8 +22,6 @@ Prometheus + Grafana, all in Docker Compose; the app also runs on k3s ([k3s.md](
   ([realtime.md](realtime.md)). Runs as a single replica: connections live in the process.
 - **calendar-service:** family events plus task deadlines, iCal export by a secret token
   ([calendar.md](calendar.md)).
-- **analytics-service:** summary, per-member productivity, trend and CSV report, built only from
-  events.
 
 The HTTP contract follows the frontend's `frontend/src/api/*.ts` (JSON in camelCase), plus the
 items from the spec it lacks: the `abandoned` status, `PATCH /api/tasks/{id}/status` and the public
@@ -36,8 +33,7 @@ items from the spec it lacks: the `abandoned` status, `PATCH /api/tasks/{id}/sta
 browser ─► nginx :80 ─┬─ /api/users/*      ─► user-service :8000
                       ├─ /api/tasks*       ─► task-service
                       ├─ /api/collab/*, /ws ─► collab-service
-                      ├─ /api/calendar/*   ─► calendar-service
-                      ├─ /api/analytics/*  ─► analytics-service
+                      ├─ /api/calendar*    ─► calendar-service
                       └─ /*                ─► frontend :8080 (static SPA)
 ```
 

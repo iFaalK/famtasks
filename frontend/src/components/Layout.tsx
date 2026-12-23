@@ -2,7 +2,6 @@ import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   Activity,
-  BarChart3,
   CalendarDays,
   CheckSquare,
   LogOut,
@@ -42,10 +41,6 @@ export const Layout: React.FC = () => {
           <NavLink to="/calendar" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <CalendarDays size={18} />
             <span>Календар</span>
-          </NavLink>
-          <NavLink to="/analytics" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            <BarChart3 size={18} />
-            <span>Аналітика</span>
           </NavLink>
           <NavLink to="/activity" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <Activity size={18} />

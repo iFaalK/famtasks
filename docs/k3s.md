@@ -105,7 +105,7 @@ Everything runs as one replica:
   (see [realtime.md](realtime.md));
 - nginx counts rate limits per pod, so a second replica doubles them;
 - each Python service applies migrations when it starts, so replicas would race on the first
-  start. Scaling user, task, calendar or analytics service needs migrations as a separate Job.
+  start. Scaling user, task or calendar service needs migrations as a separate Job.
 
 ## Notes
 

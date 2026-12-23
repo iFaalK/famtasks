@@ -26,8 +26,6 @@ scrape_configs:
         labels: { service: collab-service }
       - targets: ["calendar-service:8000"]
         labels: { service: calendar-service }
-      - targets: ["analytics-service:8000"]
-        labels: { service: analytics-service }
 
   - job_name: nginx
     static_configs:

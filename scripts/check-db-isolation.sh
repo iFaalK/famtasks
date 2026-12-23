@@ -22,9 +22,8 @@ SERVICES=(
     "${TASK_SERVICE_DB_USER:-task_svc}:tasks"
     "${COLLAB_SERVICE_DB_USER:-collab_svc}:collab"
     "${CALENDAR_SERVICE_DB_USER:-calendar_svc}:calendar"
-    "${ANALYTICS_SERVICE_DB_USER:-analytics_svc}:analytics"
 )
-ALL_SCHEMAS=(users tasks collab calendar analytics)
+ALL_SCHEMAS=(users tasks collab calendar)
 
 failures=0
 pass() { printf '  \033[32mPASS\033[0m %s\n' "$1"; }

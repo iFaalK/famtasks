@@ -29,7 +29,6 @@ jobs:
           - task-service
           - collab-service
           - calendar-service
-          - analytics-service
           - frontend
     env:
       PUSH: ${{ github.event_name != 'pull_request' }}

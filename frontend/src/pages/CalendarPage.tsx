@@ -6,8 +6,21 @@ import interactionPlugin from '@fullcalendar/interaction';
 import type { DateSelectArg, DatesSetArg, EventClickArg } from '@fullcalendar/core';
 import { Copy, Link2, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { calendarApi } from '../api/calendar';
+import { ApiError } from '../api/client';
 import { useRealtime } from '../context/RealtimeContext';
 import type { CalendarEvent, TaskDeadline } from '../api/types';
+import { addDays, toLocalInput } from '../utils/datetime';
+
+const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Помилка з’єднання');
+
+// All-day events are stored from local midnight to the local midnight after the last day,
+// the form shows the last day itself.
+function toPayloadRange(startsAt: string, endsAt: string, allDay: boolean) {
+  if (!allDay) return { start: new Date(startsAt), end: new Date(endsAt || startsAt) };
+  const start = new Date(`${startsAt.slice(0, 10)}T00:00`);
+  const end = addDays(new Date(`${(endsAt || startsAt).slice(0, 10)}T00:00`), 1);
+  return { start, end };
+}
 
 export const CalendarPage: React.FC = () => {
   const { subscribe } = useRealtime();
@@ -27,11 +40,18 @@ export const CalendarPage: React.FC = () => {
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [allDay, setAllDay] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const loadFeed = useCallback(async () => {
-    const data = await calendarApi.getRange(range.from, range.to);
-    setEvents(data.events || []);
-    setDeadlines(data.deadlines || []);
+    try {
+      const data = await calendarApi.getRange(range.from, range.to);
+      setEvents(data.events || []);
+      setDeadlines(data.deadlines || []);
+      setError(null);
+    } catch (err) {
+      setError(`Не вдалося завантажити календар: ${errorText(err)}`);
+    }
   }, [range]);
 
   useEffect(() => {
@@ -51,12 +71,23 @@ export const CalendarPage: React.FC = () => {
   };
 
   const openCreateModal = (selectInfo?: DateSelectArg) => {
+    let start: Date;
+    let end: Date;
+    if (selectInfo) {
+      start = selectInfo.start;
+      end = selectInfo.allDay ? addDays(selectInfo.end, -1) : selectInfo.end;
+    } else {
+      start = new Date();
+      start.setHours(start.getHours() + 1, 0, 0, 0);
+      end = new Date(start.getTime() + 60 * 60 * 1000);
+    }
     setEditingEvent(null);
     setTitle('');
     setDescription('');
     setAllDay(selectInfo?.allDay ?? false);
-    setStartsAt(selectInfo ? selectInfo.startStr.slice(0, 16) : '');
-    setEndsAt(selectInfo ? selectInfo.endStr.slice(0, 16) : '');
+    setStartsAt(toLocalInput(start));
+    setEndsAt(toLocalInput(end));
+    setFormError(null);
     setModalOpen(true);
   };
 
@@ -65,28 +96,42 @@ export const CalendarPage: React.FC = () => {
     if (kind !== 'event') return;
     const found = events.find((ev) => ev.id === info.event.id);
     if (!found) return;
+    const start = new Date(found.startsAt);
+    const end = new Date(found.endsAt);
+    const lastDay = addDays(end, -1);
     setEditingEvent(found);
     setTitle(found.title);
     setDescription(found.description || '');
     setAllDay(found.allDay);
-    setStartsAt(found.startsAt.slice(0, 16));
-    setEndsAt(found.endsAt.slice(0, 16));
+    setStartsAt(toLocalInput(start));
+    setEndsAt(toLocalInput(found.allDay && lastDay > start ? lastDay : end));
+    setFormError(null);
     setModalOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const { start, end } = toPayloadRange(startsAt, endsAt, allDay);
+    if (end < start) {
+      setFormError('Кінець не може бути раніше початку');
+      return;
+    }
     const payload = {
       title: title.trim(),
       description: description.trim() || undefined,
-      startsAt: new Date(startsAt).toISOString(),
-      endsAt: new Date(endsAt || startsAt).toISOString(),
+      startsAt: start.toISOString(),
+      endsAt: end.toISOString(),
       allDay,
     };
-    if (editingEvent) {
-      await calendarApi.updateEvent(editingEvent.id, payload);
-    } else {
-      await calendarApi.createEvent(payload);
+    try {
+      if (editingEvent) {
+        await calendarApi.updateEvent(editingEvent.id, payload);
+      } else {
+        await calendarApi.createEvent(payload);
+      }
+    } catch (err) {
+      setFormError(errorText(err));
+      return;
     }
     setModalOpen(false);
     loadFeed();
@@ -94,13 +139,28 @@ export const CalendarPage: React.FC = () => {
 
   const handleDelete = async () => {
     if (!editingEvent || !confirm('Видалити подію?')) return;
-    await calendarApi.deleteEvent(editingEvent.id);
+    try {
+      await calendarApi.deleteEvent(editingEvent.id);
+    } catch (err) {
+      setFormError(errorText(err));
+      return;
+    }
     setModalOpen(false);
     loadFeed();
   };
 
+  const setDatePart = (value: string, setter: (v: string) => void, current: string) => {
+    setter(`${value}T${current.slice(11, 16) || '00:00'}`);
+  };
+
   const handleIssueIcal = async () => {
-    const res = await calendarApi.issueIcalToken();
+    let res: { token: string; icalUrl: string };
+    try {
+      res = await calendarApi.issueIcalToken();
+    } catch (err) {
+      setError(errorText(err));
+      return;
+    }
     const full = res.icalUrl.startsWith('http')
       ? res.icalUrl
       : `${window.location.origin}/api/calendar/ical/${res.token}.ics`;
@@ -154,6 +214,8 @@ export const CalendarPage: React.FC = () => {
         </div>
       </div>
 
+      {error && <div className="alert alert-error">{error}</div>}
+
       {icalUrl && (
         <div className="card invite-box">
           <strong>Підписка iCal (Google Calendar / Apple Calendar / Outlook):</strong>
@@ -204,6 +266,7 @@ export const CalendarPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleSave} className="stack">
+              {formError && <div className="alert alert-error">{formError}</div>}
               <label className="field">
                 <span>Назва</span>
                 <input
@@ -232,21 +295,39 @@ export const CalendarPage: React.FC = () => {
               <div className="grid-2">
                 <label className="field">
                   <span>Початок</span>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
-                  />
+                  {allDay ? (
+                    <input
+                      type="date"
+                      required
+                      value={startsAt.slice(0, 10)}
+                      onChange={(e) => setDatePart(e.target.value, setStartsAt, startsAt)}
+                    />
+                  ) : (
+                    <input
+                      type="datetime-local"
+                      required
+                      value={startsAt}
+                      onChange={(e) => setStartsAt(e.target.value)}
+                    />
+                  )}
                 </label>
                 <label className="field">
-                  <span>Кінець</span>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={endsAt}
-                    onChange={(e) => setEndsAt(e.target.value)}
-                  />
+                  <span>{allDay ? 'Останній день' : 'Кінець'}</span>
+                  {allDay ? (
+                    <input
+                      type="date"
+                      required
+                      value={endsAt.slice(0, 10)}
+                      onChange={(e) => setDatePart(e.target.value, setEndsAt, endsAt)}
+                    />
+                  ) : (
+                    <input
+                      type="datetime-local"
+                      required
+                      value={endsAt}
+                      onChange={(e) => setEndsAt(e.target.value)}
+                    />
+                  )}
                 </label>
               </div>
               <div className="modal-footer">
