@@ -46,6 +46,9 @@ spec:
         runAsUser: 100
         runAsGroup: 101
         fsGroup: 101
+        # By default every pod start gives the group access to all files of the volume, and
+        # Erlang refuses a cookie readable by anyone but its owner: only a fresh volume is changed.
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
       containers:
